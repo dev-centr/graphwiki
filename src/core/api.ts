@@ -24,6 +24,7 @@ import {
 import type { GraphWikiExtension } from "./extensions.ts";
 import { APPROVAL_CAPABILITIES, FederationService, PERMISSIONLESS_CAPABILITIES } from "./federation.ts";
 import { renderAtomFeed, renderRssFeed } from "./feeds.ts";
+import { getArticleOfTheDay } from "./featured-daily.ts";
 import { GraphRepository } from "./graph.ts";
 import { AdminNotifier } from "./notifier.ts";
 import {
@@ -303,6 +304,8 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
 
     // --- Overview ---
     if (path === "/api/v1/overview" && method === "GET") {
+      const dateParam = url.searchParams.get("date") || undefined;
+      const articleOfTheDay = getArticleOfTheDay(db, dateParam);
       const stats = {
         pages: (db.prepare("SELECT COUNT(*) AS c FROM pages WHERE is_deleted = 0").get() as any).c,
         nodes: (db.prepare("SELECT COUNT(*) AS c FROM graph_nodes").get() as any).c,
@@ -317,7 +320,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
             `SELECT p.slug, p.title, p.summary, p.categories_json, gn.node_key, gn.entity_kind
              FROM graph_nodes gn JOIN pages p ON p.id = gn.page_id
              WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0
-             ORDER BY gn.entry_point_tier DESC, p.title ASC LIMIT 8`
+             ORDER BY gn.entry_point_tier DESC, p.title ASC LIMIT 12`
           )
           .all() as any[]
       ).map((r) => ({ ...r, categories: JSON.parse(r.categories_json || "[]") }));
@@ -329,7 +332,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
            ORDER BY pc.id DESC LIMIT 6`
         )
         .all();
-      return json({ stats, featured, recentClaims, slices: graph.listSlices() });
+      return json({ stats, articleOfTheDay, featured, recentClaims, slices: graph.listSlices() });
     }
 
     // --- Search ---

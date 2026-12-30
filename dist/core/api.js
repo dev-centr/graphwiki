@@ -3,6 +3,7 @@ import { analyzeConfigDigestImport, CONFIG_SCHEMA_VERSION, ENGINE_VERSION, signC
 import { buildDemoCookie, clearDemoCookie, DemoOverlayStore, readDemoCookie, } from "./demo-overlay.js";
 import { APPROVAL_CAPABILITIES, FederationService, PERMISSIONLESS_CAPABILITIES } from "./federation.js";
 import { renderAtomFeed, renderRssFeed } from "./feeds.js";
+import { getArticleOfTheDay } from "./featured-daily.js";
 import { GraphRepository } from "./graph.js";
 import { AdminNotifier } from "./notifier.js";
 import { beginOAuthAuthorization, buildOAuthStateCookie, clearOAuthStateCookie, completeOAuthSignup, exchangeOAuthCallback, findOAuthProvider, getPendingOAuthSignup, getPublicOAuthProviders, handleOAuthIdentity, OAuthSignupError, readOAuthStateCookie, } from "./oauth.js";
@@ -218,6 +219,8 @@ export function createGraphWikiApi(defaults) {
         }
         // --- Overview ---
         if (path === "/api/v1/overview" && method === "GET") {
+            const dateParam = url.searchParams.get("date") || undefined;
+            const articleOfTheDay = getArticleOfTheDay(db, dateParam);
             const stats = {
                 pages: db.prepare("SELECT COUNT(*) AS c FROM pages WHERE is_deleted = 0").get().c,
                 nodes: db.prepare("SELECT COUNT(*) AS c FROM graph_nodes").get().c,
@@ -230,7 +233,7 @@ export function createGraphWikiApi(defaults) {
                 .prepare(`SELECT p.slug, p.title, p.summary, p.categories_json, gn.node_key, gn.entity_kind
              FROM graph_nodes gn JOIN pages p ON p.id = gn.page_id
              WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0
-             ORDER BY gn.entry_point_tier DESC, p.title ASC LIMIT 8`)
+             ORDER BY gn.entry_point_tier DESC, p.title ASC LIMIT 12`)
                 .all().map((r) => ({ ...r, categories: JSON.parse(r.categories_json || "[]") }));
             const recentClaims = db
                 .prepare(`SELECT pc.*, gn.node_key, gn.display_name, p.slug AS page_slug
@@ -238,7 +241,7 @@ export function createGraphWikiApi(defaults) {
            LEFT JOIN pages p ON p.id = gn.page_id
            ORDER BY pc.id DESC LIMIT 6`)
                 .all();
-            return json({ stats, featured, recentClaims, slices: graph.listSlices() });
+            return json({ stats, articleOfTheDay, featured, recentClaims, slices: graph.listSlices() });
         }
         // --- Search ---
         if (path === "/api/v1/search" && method === "GET") {

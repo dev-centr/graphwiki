@@ -345,3 +345,22 @@ test("Atomic OAuth signup creates zero partial users on callback, rolls back on 
     delete process.env.OAUTH_DEV_SIMULATION;
   }
 });
+
+test("getArticleOfTheDay persists daily selection and rotates across consecutive days", async () => {
+  const db = openGraphWikiDb(":memory:");
+  seedDemoDatabase(db);
+  const api = createGraphWikiApi({ db, baseConfig: { siteName: "Graph Wiki Demo" } });
+
+  const day1a = await (await api(new Request("http://demo.test/api/v1/overview?date=2026-12-29"))).json();
+  const day1b = await (await api(new Request("http://demo.test/api/v1/overview?date=2026-12-29"))).json();
+  const day2 = await (await api(new Request("http://demo.test/api/v1/overview?date=2026-12-30"))).json();
+
+  assert.ok(day1a.articleOfTheDay);
+  assert.equal(day1a.articleOfTheDay.featured_date, "2026-12-29");
+  assert.equal(day1a.articleOfTheDay.slug, day1b.articleOfTheDay.slug);
+  assert.equal(day2.articleOfTheDay.featured_date, "2026-12-30");
+  assert.notEqual(day1a.articleOfTheDay.slug, day2.articleOfTheDay.slug);
+
+  const persisted = db.prepare("SELECT COUNT(*) AS c FROM daily_featured_articles").get().c;
+  assert.equal(persisted, 2);
+});

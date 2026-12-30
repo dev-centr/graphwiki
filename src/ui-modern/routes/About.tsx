@@ -10,18 +10,18 @@ export default function AboutPage() {
 
   return (
     <div class="mswiki-container py-10 sm:py-14 space-y-10">
-      <Title>How to use {config().siteName}</Title>
+      <Title>How it works — {config().siteName}</Title>
       <Meta
         name="description"
-        content={`A quick reader and contributor guide to searching, browsing views, reading version notes, and following links on ${config().siteName}.`}
+        content={`How ${config().siteName} works: searching, browsing views, reading version notes, and following links.`}
       />
 
       <div class="max-w-3xl space-y-3 border-b border-[var(--border-subtle)] pb-8">
         <div class="flex flex-wrap items-center gap-2">
           {config().eyebrowText ? <Badge variant="outline">{config().eyebrowText}</Badge> : null}
-          <Badge variant="default">Reader Guide</Badge>
+          <Badge variant="default">Guide</Badge>
         </div>
-        <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">How to use {config().siteName}</h1>
+        <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">How it works</h1>
         <p class="text-base leading-relaxed text-[var(--ink-secondary)]">
           Everything here is organized as connected topics rather than dead-end folders. Search for what you need,
           switch views to see how concepts fit together, check version notes, and follow links across related wikis.
@@ -73,15 +73,15 @@ export default function AboutPage() {
           </p>
           <ul class="list-disc pl-5 space-y-2 text-sm text-[var(--ink-secondary)] max-w-3xl">
             <li>
-              <strong class="text-[var(--ink-primary)]">Abstraction Slice:</strong> Start with high-level ideas and see
+              <strong class="text-[var(--ink-primary)]">Big Picture:</strong> Start with high-level ideas and see
               what concrete tools or protocols implement them.
             </li>
             <li>
-              <strong class="text-[var(--ink-primary)]">Implementation Slice:</strong> Browse directly by concrete
+              <strong class="text-[var(--ink-primary)]">Under the Hood:</strong> Browse directly by concrete
               subsystems, components, and building blocks.
             </li>
             <li>
-              <strong class="text-[var(--ink-primary)]">Cloud &amp; Interop:</strong> Follow how services, gateways, and
+              <strong class="text-[var(--ink-primary)]">Cloud &amp; Integrations:</strong> Follow how services, gateways, and
               external integrations fit together.
             </li>
             <li>
@@ -90,12 +90,12 @@ export default function AboutPage() {
             </li>
           </ul>
           <p class="max-w-3xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-            When you open an article, the <strong>Connections panel</strong> on the right centers the map on that topic
-            so you can jump to related, dependent, or conflicting entries in one click.
+            When you open an article, the <strong>Connected Articles</strong> panel on the right shows everything
+            related to that topic so you can jump to linked entries in one click.
           </p>
           <a href="/explore" class="no-underline inline-block pt-1">
             <Button variant="outline" size="sm">
-              <FocusIcon class="h-3.5 w-3.5" /> Open Graph Explorer
+              <FocusIcon class="h-3.5 w-3.5" /> Open Article Explorer
             </Button>
           </a>
         </Card>

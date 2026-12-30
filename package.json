@@ -21,6 +21,7 @@
     "./extensions": { "types": "./dist/core/extensions.d.ts", "default": "./dist/core/extensions.js" },
     "./schema": { "types": "./dist/core/schema.d.ts", "default": "./dist/core/schema.js" },
     "./graph": { "types": "./dist/core/graph.d.ts", "default": "./dist/core/graph.js" },
+    "./featured-daily": { "types": "./dist/core/featured-daily.d.ts", "default": "./dist/core/featured-daily.js" },
     "./federation": { "types": "./dist/core/federation.d.ts", "default": "./dist/core/federation.js" },
     "./feeds": { "types": "./dist/core/feeds.d.ts", "default": "./dist/core/feeds.js" },
     "./notifier": { "types": "./dist/core/notifier.d.ts", "default": "./dist/core/notifier.js" },
