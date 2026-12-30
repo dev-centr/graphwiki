@@ -12,6 +12,8 @@ export interface SiteConfigContextValue {
   isDemoAdmin: Accessor<boolean>;
   demoHandle: Accessor<string | null>;
   hasDemoOverlay: Accessor<boolean>;
+  demoRetentionDays: Accessor<number>;
+  demoExpiresAt: Accessor<string | null>;
   refreshConfig: () => Promise<void>;
   setPreviewUi: (skin: UiSkin) => void;
   applyLocalConfigState: (next: {
@@ -20,6 +22,8 @@ export interface SiteConfigContextValue {
     isDemoAdmin?: boolean;
     demoHandle?: string | null;
     hasDemoOverlay?: boolean;
+    demoRetentionDays?: number;
+    demoExpiresAt?: string | null;
   }) => void;
 }
 
@@ -62,6 +66,8 @@ export function SiteConfigProvider(props: { initialConfig?: Partial<WikiSiteConf
   const [isDemoAdmin, setIsDemoAdmin] = createSignal(false);
   const [demoHandle, setDemoHandle] = createSignal<string | null>(null);
   const [hasDemoOverlay, setHasDemoOverlay] = createSignal(false);
+  const [demoRetentionDays, setDemoRetentionDays] = createSignal(30);
+  const [demoExpiresAt, setDemoExpiresAt] = createSignal<string | null>(null);
 
   const persistLocalOverlay = (isDemo: boolean, ov: Partial<WikiSiteConfig>) => {
     if (typeof window === "undefined") return;
@@ -151,6 +157,10 @@ export function SiteConfigProvider(props: { initialConfig?: Partial<WikiSiteConf
     if (typeof next.isDemoAdmin === "boolean") setIsDemoAdmin(next.isDemoAdmin);
     if (next.demoHandle !== undefined) setDemoHandle(next.demoHandle);
     if (typeof next.hasDemoOverlay === "boolean") setHasDemoOverlay(next.hasDemoOverlay);
+    if (typeof next.demoRetentionDays === "number" && Number.isFinite(next.demoRetentionDays)) {
+      setDemoRetentionDays(next.demoRetentionDays);
+    }
+    if (next.demoExpiresAt !== undefined) setDemoExpiresAt(next.demoExpiresAt);
     persistPreviewUi(next.config.uiSkin);
     applyThemeCss(next.config);
     persistLocalOverlay(
@@ -176,6 +186,10 @@ export function SiteConfigProvider(props: { initialConfig?: Partial<WikiSiteConf
       setIsDemoAdmin(Boolean(data.isDemoAdmin));
       setDemoHandle(data.demoHandle ?? null);
       setHasDemoOverlay(Boolean(data.hasDemoOverlay));
+      if (typeof data.demoRetentionDays === "number" && Number.isFinite(data.demoRetentionDays)) {
+        setDemoRetentionDays(data.demoRetentionDays);
+      }
+      setDemoExpiresAt(typeof data.demoExpiresAt === "string" ? data.demoExpiresAt : null);
       applyThemeCss(eff);
       persistLocalOverlay(Boolean(data.isDemoAdmin), ov);
     } catch {
@@ -204,6 +218,8 @@ export function SiteConfigProvider(props: { initialConfig?: Partial<WikiSiteConf
         isDemoAdmin,
         demoHandle,
         hasDemoOverlay,
+        demoRetentionDays,
+        demoExpiresAt,
         refreshConfig,
         setPreviewUi,
         applyLocalConfigState,

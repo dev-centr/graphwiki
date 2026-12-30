@@ -27,7 +27,7 @@ export function useAuth(): AuthContextValue {
 }
 
 export function AuthProvider(props: { children?: JSX.Element }) {
-  const { config, demoMode, refreshConfig } = useSiteConfig();
+  const { config, demoMode, demoRetentionDays, refreshConfig } = useSiteConfig();
 
   const [user, setUser] = createSignal<AuthUser | null>(null);
   const [hasUsers, setHasUsers] = createSignal(false);
@@ -259,7 +259,7 @@ export function AuthProvider(props: { children?: JSX.Element }) {
                   <Dialog.Title class="text-lg font-semibold text-[var(--ink-primary)]">{config().siteName} Account</Dialog.Title>
                   <Dialog.Description class="mt-0.5 text-xs text-[var(--ink-secondary)]">
                     {demoMode()
-                      ? "Launch an ephemeral Demo Admin sandbox, or sign in with an instance account."
+                      ? `Launch a private Demo Admin workspace (${demoRetentionDays()}-day retention), or sign in with an instance account.`
                       : hasUsers()
                         ? "Sign in to edit pages or open the Admin Panel."
                         : "First registered account becomes the wiki administrator."}
@@ -272,9 +272,9 @@ export function AuthProvider(props: { children?: JSX.Element }) {
 
               <Show when={demoMode()}>
                 <div class="mt-4 rounded-[var(--radius-control)] border border-[var(--accent-primary)]/30 bg-[var(--accent-primary-soft)] p-3 space-y-2">
-                  <div class="text-xs font-semibold text-[var(--ink-primary)]">Try as Demo Admin (Temporary Sandbox)</div>
+                  <div class="text-xs font-semibold text-[var(--ink-primary)]">Try as Demo Admin ({demoRetentionDays()}-Day Workspace)</div>
                   <p class="text-[0.72rem] text-[var(--ink-secondary)]">
-                    Customize branding, icon, colors, or web interface privately for your session — then export a version-signed Config Digest.
+                    Customize branding, icon, colors, or web interface privately — saved for {demoRetentionDays()} days — then export a version-signed Config Digest.
                   </p>
                   <div class="flex gap-2">
                     <Input

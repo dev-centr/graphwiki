@@ -409,6 +409,17 @@ CREATE TABLE IF NOT EXISTS backup_runs (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE INDEX IF NOT EXISTS idx_backup_runs_target ON backup_runs(target_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS demo_sessions (
+  session_id TEXT PRIMARY KEY,
+  handle TEXT NOT NULL DEFAULT 'demo-admin',
+  overrides_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  last_accessed_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  expires_at_ms INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_demo_sessions_expires ON demo_sessions(expires_at_ms);
 `;
 
 export function openGraphWikiDb(explicitPath?: string): DatabaseSync {

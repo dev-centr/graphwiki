@@ -10,6 +10,7 @@ import {
 import { DEFAULT_SITE_CONFIG } from "../src/core/site-config.ts";
 import { createGraphWikiApi } from "../src/core/api.ts";
 import { buildWikiSnapshot } from "../src/core/backups.ts";
+import { DemoOverlayStore } from "../src/core/demo-overlay.ts";
 import { renderWikiMarkup } from "../src/core/render.ts";
 import { openGraphWikiDb } from "../src/core/schema.ts";
 import { seedDemoDatabase } from "../src/core/seed-demo.ts";
@@ -81,8 +82,13 @@ test("Demo Admin overlay isolates customizations per session and exports/imports
     })
   );
   assert.equal(startRes.status, 201);
-  const cookie = (startRes.headers.get("set-cookie") || "").split(";")[0];
+  const setCookie = startRes.headers.get("set-cookie") || "";
+  const cookie = setCookie.split(";")[0];
   assert.ok(cookie.startsWith("gw_demo_session="));
+  assert.ok(setCookie.includes("Max-Age=2592000"), `Expected 30-day Max-Age in cookie, got: ${setCookie}`);
+  const startJson = await startRes.json();
+  assert.equal(startJson.retentionDays, 30);
+  assert.match(startJson.note, /30 days/);
 
   // 2. Customize branding + enabledFormats ONLY in Alice's demo overlay
   const putRes = await api(
@@ -117,6 +123,21 @@ test("Demo Admin overlay isolates customizations per session and exports/imports
   assert.deepEqual(aliceCfg.config.enabledFormats, ["markdown", "wikitext"]);
   assert.equal(aliceCfg.isDemoAdmin, true);
   assert.equal(aliceCfg.hasDemoOverlay, true);
+  assert.equal(aliceCfg.demoRetentionDays, 30);
+  assert.ok(aliceCfg.demoExpiresAt);
+
+  // 4b. Persistence across server restart: a brand-new API instance + DemoOverlayStore reads the same SQLite row
+  const restartedApi = createGraphWikiApi({
+    db,
+    baseConfig: { siteName: "Graph Wiki Demo", demoMode: true },
+  });
+  const afterRestartCfg = await (
+    await restartedApi(new Request("http://demo.test/api/v1/site/config", { headers: { Cookie: cookie } }))
+  ).json();
+  assert.equal(afterRestartCfg.isDemoAdmin, true);
+  assert.equal(afterRestartCfg.config.siteName, "Alice Custom Wiki");
+  assert.deepEqual(afterRestartCfg.config.enabledFormats, ["markdown", "wikitext"]);
+  assert.equal(afterRestartCfg.demoRetentionDays, 30);
 
   // 5. Export signed digest
   const expRes = await api(
@@ -164,6 +185,14 @@ test("Demo Admin overlay isolates customizations per session and exports/imports
   assert.equal(applyRes.status, 200);
   const reimported = await applyRes.json();
   assert.equal(reimported.config.siteName, "Alice Custom Wiki");
+  assert.ok(reimported.demoExpiresAt);
+
+  // 8. Expiry pruning removes sessions past the 30-day retention window
+  const pruneStore = new DemoOverlayStore({ db, retentionDays: 30 });
+  const rawSid = decodeURIComponent(cookie.split("=").slice(1).join("="));
+  assert.ok(pruneStore.getSession(rawSid));
+  pruneStore.prune(Date.now() + 31 * 24 * 60 * 60 * 1000);
+  assert.equal(pruneStore.getSession(rawSid), null);
 });
 
 test("Core demo seed supports graph slices, ego-graph, and FTS5 search", async () => {

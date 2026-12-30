@@ -50,6 +50,8 @@ export default function AdminPage() {
     isDemoAdmin,
     demoHandle,
     hasDemoOverlay,
+    demoRetentionDays,
+    demoExpiresAt,
     applyLocalConfigState,
     refreshConfig,
   } = useSiteConfig();
@@ -180,12 +182,13 @@ export default function AdminPage() {
         config: data.config,
         overrides: data.overrides,
         hasDemoOverlay: data.scope === "demo_overlay" ? Object.keys(data.overrides || {}).length > 0 : hasDemoOverlay(),
+        ...(data.demoExpiresAt !== undefined ? { demoExpiresAt: data.demoExpiresAt } : {}),
       });
       setStatusMsg({
         kind: "ok",
         text:
           data.scope === "demo_overlay"
-            ? "Saved to your temporary Demo Admin overlay — only you see these changes."
+            ? `Saved to your private Demo Admin workspace (retained for ${demoRetentionDays()} days).`
             : "Saved to the instance configuration.",
       });
     } finally {
@@ -202,7 +205,7 @@ export default function AdminPage() {
         const data = await res.json();
         applyLocalConfigState({ config: data.config, overrides: {}, hasDemoOverlay: false });
         syncFormFromConfig(data.config);
-        setStatusMsg({ kind: "ok", text: "Demo overlay reset to default branding." });
+        setStatusMsg({ kind: "ok", text: "Demo changes reset to default branding." });
       }
     } finally {
       setBusy(false);
@@ -302,13 +305,14 @@ export default function AdminPage() {
         config: data.config,
         overrides: data.overrides,
         hasDemoOverlay: data.scope === "demo_overlay" ? true : hasDemoOverlay(),
+        ...(data.demoExpiresAt !== undefined ? { demoExpiresAt: data.demoExpiresAt } : {}),
       });
       syncFormFromConfig(data.config);
       setAnalysis(data.analysis || null);
       setStatusMsg({
         kind: "ok",
         text: `Applied ${data.analysis?.willImport?.length ?? 0} compatible setting(s) to ${
-          data.scope === "demo_overlay" ? "your Demo Admin overlay" : "this instance"
+          data.scope === "demo_overlay" ? "your private Demo Admin workspace" : "this instance"
         }.`,
       });
     } finally {
@@ -386,7 +390,7 @@ export default function AdminPage() {
             <h1 class="text-2xl font-bold tracking-tight">Admin Panel</h1>
             <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
               {demoMode()
-                ? "Try the full administrator customization experience in a private, temporary overlay — change the icon, colors, copy, or skin and export a version-signed config digest without touching the shared demo."
+                ? `Try the full administrator customization experience in a private workspace (retained for ${demoRetentionDays()} days) — change the icon, colors, copy, or skin and export a version-signed config digest without touching the shared demo.`
                 : "Sign in as an administrator to manage appearance, setup & discovery, seeding, and federation approvals."}
             </p>
             <div class="flex flex-wrap gap-2 pt-1">
@@ -425,14 +429,14 @@ export default function AdminPage() {
             <h1 class="text-3xl font-bold tracking-tight">Admin Panel</h1>
             <p class="text-sm text-[var(--ink-secondary)]">
               {isDemoAdmin()
-                ? "Sandbox mode: every change below applies ONLY to your temporary session overlay. Export a signed Config Digest to reuse it later."
+                ? `Private Demo Admin workspace — changes are saved for ${demoRetentionDays()} days${demoExpiresAt() ? ` (until ${new Date(demoExpiresAt()!).toLocaleDateString()})` : ""} without modifying the shared demo wiki. Export a signed Config Digest to reuse them anywhere.`
                 : "Appearance, version-signed config digests, setup checklist, and federation approvals."}
             </p>
           </div>
           <div class="flex flex-wrap gap-2">
             <Show when={isDemoAdmin() && hasDemoOverlay()}>
               <Button variant="outline" size="sm" disabled={busy()} onClick={() => void resetDemoOverlay()}>
-                Reset Demo Overlay
+                Reset Demo Changes
               </Button>
             </Show>
             <a href="/" class="no-underline">
@@ -493,9 +497,11 @@ export default function AdminPage() {
                 <div class="flex items-center gap-3">
                   <BrandMark preset={iconPreset()} customSvg={customIconSvg()} class="h-10 w-10" gradId="gw-preview-mark" />
                   <div>
-                    <h2 class="text-lg font-semibold">Branding &amp; Theme Overlay</h2>
+                    <h2 class="text-lg font-semibold">Branding &amp; Theme</h2>
                     <p class="text-xs text-[var(--ink-muted)]">
-                      {isDemoAdmin() ? "Changes apply immediately to your private session only." : "Changes persist to instance settings."}
+                      {isDemoAdmin()
+                        ? `Changes save to your private workspace (retained ${demoRetentionDays()} days${demoExpiresAt() ? `, until ${new Date(demoExpiresAt()!).toLocaleDateString()}` : ""}).`
+                        : "Changes persist to instance settings."}
                     </p>
                   </div>
                 </div>
@@ -652,7 +658,7 @@ export default function AdminPage() {
 
                 <div class="flex flex-wrap gap-2 pt-1">
                   <Button type="submit" disabled={busy()}>
-                    {isDemoAdmin() ? "Apply to Demo Overlay" : "Save Instance Config"}
+                    {isDemoAdmin() ? "Save Demo Settings" : "Save Instance Config"}
                   </Button>
                   <Button type="button" variant="outline" disabled={busy()} onClick={() => void handleExportDigest()}>
                     Export Signed Digest

@@ -19,6 +19,7 @@ import {
 import {
   buildDemoCookie,
   clearDemoCookie,
+  DEMO_RETENTION_DAYS,
   DemoOverlayStore,
   readDemoCookie,
 } from "./demo-overlay.ts";
@@ -65,6 +66,7 @@ export interface GraphWikiApiOptions {
   db?: DatabaseSync;
   fetchImpl?: typeof fetch;
   demoStore?: DemoOverlayStore;
+  demoRetentionDays?: number;
   extensions?: GraphWikiExtension[];
   signingSecret?: string;
   apiTokenEnvVar?: string;
@@ -110,7 +112,15 @@ function writeStoredSiteOverrides(db: DatabaseSync, overrides: Partial<WikiSiteC
 }
 
 export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
-  const sharedDemoStore = defaults?.demoStore ?? new DemoOverlayStore();
+  const envRetentionRaw = Number(process.env.GRAPHWIKI_DEMO_RETENTION_DAYS);
+  const rawRetention =
+    typeof defaults?.demoRetentionDays === "number" && Number.isFinite(defaults.demoRetentionDays)
+      ? defaults.demoRetentionDays
+      : Number.isFinite(envRetentionRaw) && envRetentionRaw > 0
+        ? envRetentionRaw
+        : DEMO_RETENTION_DAYS;
+  const retentionDays = Math.min(365, Math.max(1, Math.floor(rawRetention)));
+  const sharedDemoStore = defaults?.demoStore ?? new DemoOverlayStore({ db: defaults?.db, retentionDays });
   let singletonDb: DatabaseSync | null = defaults?.db ?? null;
 
   const getDb = (): DatabaseSync => {
@@ -149,6 +159,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
     }
 
     const db = overrideOpts?.db ?? getDb();
+    sharedDemoStore.attachDb(db);
     const graph = new GraphRepository(db);
     const backups = new BackupService(db);
     const notifier = new AdminNotifier(db, overrideOpts?.fetchImpl ?? defaults?.fetchImpl);
@@ -210,7 +221,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
       );
     }
 
-    // --- Site Config, Demo Admin Overlay & Version-Signed Config Digests ---
+    // --- Site Config, Demo Admin Workspace & Version-Signed Config Digests ---
     if (path === "/api/v1/site/config" && method === "GET") {
       return json({
         config: effectiveConfig,
@@ -223,6 +234,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
         demoHandle: demoSession?.handle ?? null,
         hasDemoOverlay: Boolean(demoSession && Object.keys(demoSession.overrides).length > 0),
         demoExpiresAt: demoSession?.expiresAt ?? null,
+        demoRetentionDays: sharedDemoStore.getRetentionDays(),
         extensions: (defaults?.extensions ?? []).map((e) => ({ name: e.name, version: e.version, adminTabs: e.adminTabs ?? [] })),
       });
     }
@@ -238,7 +250,17 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
       if (instanceConfig.demoMode && demoSession) {
         const updated = sharedDemoStore.setOverrides(instanceConfig, demoSession.sessionId, body);
         const eff = mergeSiteConfig(instanceConfig, updated?.overrides);
-        return json({ ok: true, scope: "demo_overlay", config: eff, overrides: updated?.overrides ?? {} });
+        return json(
+          {
+            ok: true,
+            scope: "demo_overlay",
+            config: eff,
+            overrides: updated?.overrides ?? {},
+            demoExpiresAt: updated?.expiresAt ?? null,
+          },
+          200,
+          updated ? { "Set-Cookie": buildDemoCookie(updated.sessionId, isHttps, sharedDemoStore.getTtlMs()) } : undefined
+        );
       }
       return json({ error: "Administrator or active Demo Admin session required." }, 403);
     }
@@ -249,17 +271,19 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
       }
       const body = (await req.json().catch(() => ({}))) as { handle?: string };
       const sess = sharedDemoStore.createSession(body.handle);
+      const retentionDaysActual = sharedDemoStore.getRetentionDays();
       return json(
         {
           ok: true,
           role: "demo_admin",
           handle: sess.handle,
           expiresAt: sess.expiresAt,
+          retentionDays: retentionDaysActual,
           overrides: sess.overrides,
-          note: "Temporary sandbox session — customizations apply only to you and never modify the shared demo wiki.",
+          note: `Private Demo Admin workspace — saved for ${retentionDaysActual} days without modifying the shared demo wiki.`,
         },
         201,
-        { "Set-Cookie": buildDemoCookie(sess.sessionId, isHttps) }
+        { "Set-Cookie": buildDemoCookie(sess.sessionId, isHttps, sharedDemoStore.getTtlMs()) }
       );
     }
 
@@ -316,7 +340,18 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
       }
       const updated = sharedDemoStore.setOverrides(instanceConfig, demoSession!.sessionId, analysis.sanitizedOverrides);
       const eff = mergeSiteConfig(instanceConfig, updated?.overrides);
-      return json({ ok: true, scope: "demo_overlay", config: eff, overrides: updated?.overrides ?? {}, analysis });
+      return json(
+        {
+          ok: true,
+          scope: "demo_overlay",
+          config: eff,
+          overrides: updated?.overrides ?? {},
+          demoExpiresAt: updated?.expiresAt ?? null,
+          analysis,
+        },
+        200,
+        updated ? { "Set-Cookie": buildDemoCookie(updated.sessionId, isHttps, sharedDemoStore.getTtlMs()) } : undefined
+      );
     }
 
     // --- Overview ---

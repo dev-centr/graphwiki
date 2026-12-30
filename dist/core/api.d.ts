@@ -7,6 +7,7 @@ export interface GraphWikiApiOptions {
     db?: DatabaseSync;
     fetchImpl?: typeof fetch;
     demoStore?: DemoOverlayStore;
+    demoRetentionDays?: number;
     extensions?: GraphWikiExtension[];
     signingSecret?: string;
     apiTokenEnvVar?: string;

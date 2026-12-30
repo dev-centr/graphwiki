@@ -713,7 +713,7 @@ export default function App(props: { demoUrl: string }) {
               <div class="space-y-1">
                 <h2 class="text-base font-semibold">Want to customize branding &amp; test Config Digests?</h2>
                 <p class="text-xs text-[var(--ink-secondary)]">
-                  Launch a private Demo Admin overlay to swap icons, colors, web interface, or allowed document formats and export a signed digest.
+                  Launch a private Demo Admin workspace (retained for 30 days) to swap icons, colors, web interface, or allowed document formats and export a signed digest.
                 </p>
               </div>
               <a href={`${props.demoUrl}/admin?tab=appearance`} target="_blank" rel="noopener noreferrer" class="no-underline shrink-0">

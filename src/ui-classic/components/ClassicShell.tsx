@@ -18,7 +18,7 @@ function ClassicShellInner(props: {
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { config, demoMode, isDemoAdmin, demoHandle, hasDemoOverlay, refreshConfig, setPreviewUi, applyLocalConfigState } = useSiteConfig();
+  const { config, demoMode, isDemoAdmin, demoHandle, hasDemoOverlay, demoRetentionDays, refreshConfig, setPreviewUi, applyLocalConfigState } = useSiteConfig();
   const { user, hasUsers, unreadCount, openAuthModal, exitDemoAdmin, logout } = useAuth();
   const { toc, currentSlug, rightRailExtra, leftExploreExtra } = useClassicPage();
   const {
@@ -169,7 +169,7 @@ function ClassicShellInner(props: {
             <div style={{ display: "flex", "align-items": "center", gap: "0.5rem", "flex-wrap": "wrap" }}>
               <span class="hybrid-badge hybrid-badge-warn">Demo Admin</span>
               <span>
-                Signed in as <strong>{demoHandle() || "sandbox"}</strong> — changes apply only to your temporary overlay.
+                Signed in as <strong>{demoHandle() || "sandbox"}</strong> — private Demo Admin workspace (retained {demoRetentionDays()} days).
               </span>
             </div>
             <div style={{ display: "flex", "align-items": "center", gap: "0.75rem" }}>

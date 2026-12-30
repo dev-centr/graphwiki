@@ -33,7 +33,7 @@ function AppShellInner(props: {
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { config, demoMode, isDemoAdmin, demoHandle, hasDemoOverlay, refreshConfig, setPreviewUi, applyLocalConfigState } = useSiteConfig();
+  const { config, demoMode, isDemoAdmin, demoHandle, hasDemoOverlay, demoRetentionDays, refreshConfig, setPreviewUi, applyLocalConfigState } = useSiteConfig();
   const { user, hasUsers, unreadCount, openAuthModal, exitDemoAdmin, logout } = useAuth();
   const {
     fontSize,
@@ -240,7 +240,7 @@ function AppShellInner(props: {
               <div class="flex flex-wrap items-center gap-2">
                 <Badge variant="undocumented">Demo Admin</Badge>
                 <span>
-                  Signed in as <strong>{demoHandle() || "sandbox"}</strong> — changes apply only to your temporary overlay.
+                  Signed in as <strong>{demoHandle() || "sandbox"}</strong> — private Demo Admin workspace (retained {demoRetentionDays()} days).
                 </span>
               </div>
               <div class="flex flex-wrap items-center gap-2">
