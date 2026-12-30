@@ -4,8 +4,6 @@ export interface ThemeCompareSliderProps {
   lightSrc: string;
   darkSrc: string;
   alt: string;
-  lightLabel?: string;
-  darkLabel?: string;
   lightAlt?: string;
   darkAlt?: string;
   ariaLabel?: string;
@@ -170,24 +168,6 @@ export function ThemeCompareSlider(props: ThemeCompareSliderProps) {
           class="block h-full w-full object-cover object-top"
         />
       </div>
-
-      {/* Subtle corner labels */}
-      <span
-        aria-hidden="true"
-        class={`pointer-events-none absolute top-2.5 left-2.5 rounded-[var(--radius-pill)] border border-black/10 bg-white/90 px-2.5 py-0.5 text-[0.65rem] font-semibold text-[#18181b] shadow-sm backdrop-blur-xs transition-opacity duration-200 ${
-          pos() < 16 ? "opacity-0" : "opacity-100"
-        }`}
-      >
-        {props.lightLabel ?? "Light"}
-      </span>
-      <span
-        aria-hidden="true"
-        class={`pointer-events-none absolute top-2.5 right-2.5 rounded-[var(--radius-pill)] border border-white/15 bg-[#18181b]/88 px-2.5 py-0.5 text-[0.65rem] font-semibold text-white shadow-sm backdrop-blur-xs transition-opacity duration-200 ${
-          pos() > 84 ? "opacity-0" : "opacity-100"
-        }`}
-      >
-        {props.darkLabel ?? "Dark"}
-      </span>
 
       {/* Divider line & accessible circular handle */}
       <div

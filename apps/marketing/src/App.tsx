@@ -510,8 +510,6 @@ export default function App(props: { demoUrl: string }) {
                   lightSrc={dark() ? "/previews/antora-docs-dark.svg" : "/previews/antora-docs.svg"}
                   darkSrc={dark() ? "/previews/theme-classic-dark.png" : "/previews/theme-classic.png"}
                   alt="Antora 3 Docs and GraphWiki integration"
-                  lightLabel="Antora 3 Docs"
-                  darkLabel="GraphWiki"
                   lightAlt="Antora 3 documentation site preview"
                   darkAlt="GraphWiki Classic interface preview"
                   ariaLabel="Compare Antora 3 Docs and GraphWiki live demo preview"
@@ -597,8 +595,6 @@ export default function App(props: { demoUrl: string }) {
                   lightSrc={dark() ? "/previews/antora-docs-dark.svg" : "/previews/antora-docs.svg"}
                   darkSrc={dark() ? "/previews/theme-classic-dark.png" : "/previews/theme-classic.png"}
                   alt="Antora 3 Docs Bridge"
-                  lightLabel="Antora 3 Docs"
-                  darkLabel="GraphWiki"
                   lightAlt="Antora 3 documentation site preview"
                   darkAlt="GraphWiki Classic interface preview"
                   ariaLabel="Compare Antora 3 Docs and GraphWiki preview"
