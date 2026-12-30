@@ -1,0 +1,269 @@
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "./design-system.css";
+@import "tailwindcss";
+@source "../";
+@source "../../../node_modules/@hci-nerdz/cult-ui-solid/src";
+@import "@hci-nerdz/cult-ui-solid/styles.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+  }
+
+  .mswiki-surface-panel {
+    background-color: var(--surface-elevated);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .mswiki-hero-wash {
+    background-image: var(--surface-ambient-wash);
+  }
+
+  /* Conjoined hero search button: darker Windows-blue with left conic arc-length (azure) + right radial (emerald-teal) with swapped stops */
+  .mswiki-hero-search-btn {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--hero-search-base);
+    color: #ffffff;
+    transition: background-color 150ms var(--ease-standard);
+  }
+
+  .mswiki-hero-search-btn::before,
+  .mswiki-hero-search-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transition: opacity 180ms var(--ease-standard);
+  }
+
+  /* Left: angled / arc-length graduation (conic gradient) anchored on the left edge (0% 72%), feathered into the right half */
+  .mswiki-hero-search-btn::before {
+    background: conic-gradient(
+      from 0deg at 0% 72%,
+      rgba(0, 42, 84, 0.46) 0deg,
+      rgba(0, 132, 232, 0.48) 55deg,
+      rgba(96, 195, 255, 0.6) 112deg,
+      rgba(0, 42, 84, 0.26) 168deg,
+      transparent 190deg
+    );
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 50%, transparent 92%);
+    mask-image: linear-gradient(to right, #000 0%, #000 50%, transparent 92%);
+    opacity: 0.95;
+  }
+
+  /* Right: radial graduation in contrasting Fluent emerald-teal with swapped center/outer stops (deep core blooming into a luminous ring) */
+  .mswiki-hero-search-btn::after {
+    background: radial-gradient(
+      ellipse 80% 138% at 84% 50%,
+      rgba(0, 46, 86, 0.44) 0%,
+      rgba(13, 148, 136, 0.34) 26%,
+      rgba(20, 196, 168, 0.58) 46%,
+      rgba(13, 148, 136, 0.24) 66%,
+      transparent 84%
+    );
+    opacity: 0.94;
+  }
+
+  .mswiki-hero-search-btn:hover {
+    background-color: var(--hero-search-base-hover);
+  }
+
+  .mswiki-hero-search-btn:hover::before,
+  .mswiki-hero-search-btn:hover::after {
+    opacity: 1;
+  }
+
+  .mswiki-hero-search-btn:focus-visible {
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+  }
+
+  /* Thin 4-color ecosystem border beam for QuadBeamCard */
+  .mswiki-quad-beam-rotator {
+    background: conic-gradient(
+      from 0deg,
+      transparent 0deg,
+      transparent 175deg,
+      var(--ms-red) 225deg,
+      var(--ms-green) 270deg,
+      var(--ms-blue) 315deg,
+      var(--ms-yellow) 348deg,
+      transparent 360deg
+    );
+    animation: cult-spin-conic var(--mswiki-beam-duration, 9s) linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mswiki-quad-beam-rotator {
+      animation: none;
+    }
+  }
+
+  .mswiki-container {
+    width: 100%;
+    max-width: 84rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .mswiki-container {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  .mswiki-scroll-clean {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .wiki-prose {
+    color: var(--ink-primary);
+    font-size: 0.96rem;
+    line-height: 1.68;
+  }
+
+  .wiki-prose h2 {
+    margin-top: 2rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 1.35rem;
+    font-weight: 600;
+  }
+
+  .wiki-prose h3 {
+    margin-top: 1.4rem;
+    margin-bottom: 0.5rem;
+    font-size: 1.08rem;
+    font-weight: 600;
+  }
+
+  .wiki-prose p {
+    margin: 0.65rem 0;
+  }
+
+  .wiki-prose ul, .wiki-prose ol {
+    margin: 0.65rem 0 0.9rem 1.35rem;
+  }
+
+  .wiki-prose ul {
+    list-style: disc;
+  }
+
+  .wiki-prose ol {
+    list-style: decimal;
+  }
+
+  .wiki-prose li {
+    margin: 0.3rem 0;
+  }
+
+  .wiki-prose a {
+    color: var(--accent-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .wiki-prose a.wikilink-peer {
+    color: var(--accent-verified);
+  }
+
+  .wiki-prose a.wikilink-red {
+    color: var(--accent-advisory);
+    border-bottom: 1px dashed var(--accent-advisory);
+    text-decoration: none;
+  }
+
+  .wiki-prose code {
+    font-size: 0.84em;
+    padding: 0.12rem 0.35rem;
+    border-radius: 0.32rem;
+    background-color: var(--surface-muted);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .wiki-prose pre {
+    overflow-x: auto;
+    margin: 0.9rem 0;
+    padding: 0.9rem 1rem;
+    border-radius: var(--radius-control);
+    background-color: var(--surface-muted);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.82rem;
+    line-height: 1.55;
+  }
+
+  .wiki-prose pre code {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    font-size: inherit;
+  }
+
+  .wiki-prose blockquote,
+  .wiki-prose .wiki-callout {
+    margin: 0.9rem 0;
+    padding: 0.75rem 1rem;
+    border-left: 3px solid var(--accent-primary);
+    background-color: var(--accent-primary-soft);
+    border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  }
+
+  .wiki-prose .wiki-callout-warn {
+    border-left-color: var(--accent-advisory);
+    background-color: var(--accent-advisory-soft);
+  }
+
+  .wiki-prose .wiki-table-wrap {
+    overflow-x: auto;
+    margin: 1rem 0;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-control);
+  }
+
+  .wiki-prose table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+
+  .wiki-prose thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: var(--surface-muted);
+    color: var(--ink-primary);
+    font-weight: 600;
+    text-align: left;
+    padding: 0.55rem 0.75rem;
+    box-shadow: inset 0 -1px 0 var(--border-strong);
+  }
+
+  .wiki-prose tbody td {
+    padding: 0.5rem 0.75rem;
+    border-top: 1px solid var(--border-subtle);
+    vertical-align: top;
+  }
+}

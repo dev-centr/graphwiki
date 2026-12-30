@@ -1,0 +1,39 @@
+NOTICE — GraphWiki
+==================
+
+Copyright (c) 2026 Ryan Johnson / DevCentr
+Canonical repository: https://github.com/dev-centr/graphwiki
+Official website:     https://graphwiki.dev
+
+Official Project
+----------------
+GraphWiki — brand-neutral, graph-powered federated wiki engine and
+companion interfaces (`@dev-centr/graphwiki`).
+
+License
+-------
+Source-available under **Brand Guardian License 1.0 — No Competing Use**
+(see `LICENSE` in this repository).
+Canonical text: https://github.com/dev-centr/brand-guardian-license
+
+Incorporation (embedding, linking to, or bundling `@dev-centr/graphwiki`
+inside your own non-competing wiki or documentation site) is permitted
+subject to the Branding and Competing Use terms in `LICENSE`.
+
+Competing Use (operating, offering, marketing, or promoting a substitute
+or near-identical product, service, or business) and Branding misuse
+require prior written permission. Contact: enterprise@graphwiki.dev
+
+Reserved Branding (NOT licensed under Brand Guardian License)
+-------------------------------------------------------------
+The following names, visual marks, trade dress, and domains are reserved
+Branding owned by Ryan Johnson / DevCentr:
+
+- Project name: "GraphWiki" and "@dev-centr/graphwiki"
+- Logos and icon marks:
+  - `assets/icons/graphwiki-mark.svg`
+  - `apps/marketing/public/favicon.svg`
+  - `apps/demo/public/favicon.svg`
+  - Pentagon constellation `BrandMark` presets in `src/ui-modern/components/ui/brand-mark.tsx`
+- Visual identity and trade dress of the official GraphWiki product site
+- Official domains: `graphwiki.dev`, `*.graphwiki.dev`, `devcentr.org/graphwiki`

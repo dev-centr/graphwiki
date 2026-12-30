@@ -1,0 +1,140 @@
+import { createContext, createSignal, onSettled, useContext, type Accessor } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { DEFAULT_SITE_CONFIG, mergeSiteConfig, type WikiSiteConfig } from "../../core/site-config.ts";
+
+export interface SiteConfigContextValue {
+  config: Accessor<WikiSiteConfig>;
+  baseConfig: Accessor<WikiSiteConfig>;
+  overrides: Accessor<Partial<WikiSiteConfig>>;
+  engineVersion: Accessor<string>;
+  schemaVersion: Accessor<string>;
+  demoMode: Accessor<boolean>;
+  isDemoAdmin: Accessor<boolean>;
+  demoHandle: Accessor<string | null>;
+  hasDemoOverlay: Accessor<boolean>;
+  refreshConfig: () => Promise<void>;
+  applyLocalConfigState: (next: {
+    config: WikiSiteConfig;
+    overrides?: Partial<WikiSiteConfig>;
+    isDemoAdmin?: boolean;
+    demoHandle?: string | null;
+    hasDemoOverlay?: boolean;
+  }) => void;
+}
+
+const SiteConfigContext = createContext<SiteConfigContextValue>();
+const DEMO_STORAGE_KEY = "graphwiki-demo-overlay";
+
+function applyThemeCss(cfg: WikiSiteConfig): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  root.setAttribute("data-skin", cfg.uiSkin || "modern");
+  if (cfg.accentPrimary) {
+    root.style.setProperty("--gw-accent-override", cfg.accentPrimary);
+    root.style.setProperty("--accent-primary-fill", cfg.accentPrimary);
+    if (!root.classList.contains("dark")) {
+      root.style.setProperty("--accent-primary", cfg.accentPrimary);
+    } else {
+      root.style.removeProperty("--accent-primary");
+    }
+  }
+  if (cfg.accentHeroBase) {
+    root.style.setProperty("--hero-search-base", cfg.accentHeroBase);
+  }
+}
+
+export function useSiteConfig(): SiteConfigContextValue {
+  const ctx = useContext(SiteConfigContext);
+  if (!ctx) throw new Error("useSiteConfig must be used inside SiteConfigProvider");
+  return ctx;
+}
+
+export function SiteConfigProvider(props: { initialConfig?: Partial<WikiSiteConfig>; children: JSX.Element }) {
+  const initial = mergeSiteConfig(DEFAULT_SITE_CONFIG, props.initialConfig);
+  const [config, setConfig] = createSignal<WikiSiteConfig>(initial);
+  const [baseConfig, setBaseConfig] = createSignal<WikiSiteConfig>(initial);
+  const [overrides, setOverrides] = createSignal<Partial<WikiSiteConfig>>({});
+  const [engineVersion, setEngineVersion] = createSignal("0.1.0");
+  const [schemaVersion, setSchemaVersion] = createSignal("1.0.0");
+  const [demoMode, setDemoMode] = createSignal(Boolean(initial.demoMode));
+  const [isDemoAdmin, setIsDemoAdmin] = createSignal(false);
+  const [demoHandle, setDemoHandle] = createSignal<string | null>(null);
+  const [hasDemoOverlay, setHasDemoOverlay] = createSignal(false);
+
+  const persistLocalOverlay = (isDemo: boolean, ov: Partial<WikiSiteConfig>) => {
+    if (typeof window === "undefined") return;
+    try {
+      if (isDemo && Object.keys(ov).length > 0) {
+        localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(ov));
+      } else {
+        localStorage.removeItem(DEMO_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const applyLocalConfigState: SiteConfigContextValue["applyLocalConfigState"] = (next) => {
+    setConfig(next.config);
+    if (next.overrides) setOverrides(next.overrides);
+    if (typeof next.isDemoAdmin === "boolean") setIsDemoAdmin(next.isDemoAdmin);
+    if (next.demoHandle !== undefined) setDemoHandle(next.demoHandle);
+    if (typeof next.hasDemoOverlay === "boolean") setHasDemoOverlay(next.hasDemoOverlay);
+    applyThemeCss(next.config);
+    persistLocalOverlay(
+      typeof next.isDemoAdmin === "boolean" ? next.isDemoAdmin : isDemoAdmin(),
+      next.overrides ?? overrides()
+    );
+  };
+
+  const refreshConfig = async () => {
+    try {
+      const res = await fetch("/api/v1/site/config");
+      if (!res.ok) return;
+      const data = await res.json();
+      const eff = mergeSiteConfig(DEFAULT_SITE_CONFIG, data.config);
+      const base = mergeSiteConfig(DEFAULT_SITE_CONFIG, data.baseConfig || data.config);
+      const ov = (data.overrides && typeof data.overrides === "object" ? data.overrides : {}) as Partial<WikiSiteConfig>;
+      setConfig(eff);
+      setBaseConfig(base);
+      setOverrides(ov);
+      if (typeof data.engineVersion === "string") setEngineVersion(data.engineVersion);
+      if (typeof data.schemaVersion === "string") setSchemaVersion(data.schemaVersion);
+      setDemoMode(Boolean(data.demoMode));
+      setIsDemoAdmin(Boolean(data.isDemoAdmin));
+      setDemoHandle(data.demoHandle ?? null);
+      setHasDemoOverlay(Boolean(data.hasDemoOverlay));
+      applyThemeCss(eff);
+      persistLocalOverlay(Boolean(data.isDemoAdmin), ov);
+    } catch {
+      // Ignore during SSR or offline boot
+    }
+  };
+
+  onSettled(() => {
+    if (typeof window !== "undefined") {
+      applyThemeCss(config());
+      void refreshConfig();
+    }
+  });
+
+  return (
+    <SiteConfigContext
+      value={{
+        config,
+        baseConfig,
+        overrides,
+        engineVersion,
+        schemaVersion,
+        demoMode,
+        isDemoAdmin,
+        demoHandle,
+        hasDemoOverlay,
+        refreshConfig,
+        applyLocalConfigState,
+      }}
+    >
+      {props.children}
+    </SiteConfigContext>
+  );
+}

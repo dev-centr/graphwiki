@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GraphWiki — Brand-Neutral Graph-Powered Federated Wiki Engine</title>
+    <meta
+      name="description"
+      content="A source-available, brand-neutral knowledge graph wiki engine with switchable tree slices, Modern Fluent & Classic Vector skins, D1/Turso/SQLite adapters, ephemeral Demo Admin overlays, and version-signed config digests."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var k = localStorage.getItem("graphwiki-theme");
+          var d = k === "dark" || (!k && window.matchMedia("(prefers-color-scheme:dark)").matches);
+          document.documentElement.classList.toggle("dark", d);
+        } catch (e) {}
+      })();
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "GraphWiki",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Cross-platform",
+        "description": "Brand-neutral graph-powered federated wiki engine with Modern Fluent UI, Classic Vector compatibility, and version-signed config digests."
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

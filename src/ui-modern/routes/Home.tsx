@@ -1,0 +1,304 @@
+import { Meta, Title } from "@solidjs/meta";
+import { useNavigate } from "@solidjs/router";
+import { createSignal, For, onSettled, Show } from "solid-js";
+import {
+  DirectionAwareTabs,
+  NeumorphEyebrow,
+  RollingNumber,
+  TextureCard,
+  TextureCardContent,
+  TextureCardHeader,
+  TextureCardTitle,
+} from "@hci-nerdz/cult-ui-solid";
+import { Badge } from "../components/ui/badge.tsx";
+import { Button } from "../components/ui/button.tsx";
+import { Card, QuadBeamCard, Skeleton } from "../components/ui/card.tsx";
+import { ArrowRightIcon, FocusIcon, GlobeIcon, LayersIcon, SearchIcon } from "../components/ui/icons.tsx";
+import { useSiteConfig } from "../lib/site-config-context.tsx";
+import type { SliceTreeNode, SliceTreeResponse } from "../lib/types.ts";
+
+function TreeList(props: { nodes: SliceTreeNode[]; depth?: number }) {
+  const depth = () => props.depth ?? 0;
+  return (
+    <ul class={depth() === 0 ? "space-y-2" : "mt-1.5 ml-4 border-l border-[var(--border-subtle)] pl-3 space-y-1.5"}>
+      <For each={props.nodes}>
+        {(item) => (
+          <li>
+            <div class="flex flex-wrap items-center gap-2">
+              <a
+                href={item.node.page_slug ? `/wiki/${encodeURIComponent(item.node.page_slug)}` : `/explore?focus=${encodeURIComponent(item.node.node_key)}`}
+                class="text-sm font-medium text-[var(--ink-primary)] hover:text-[var(--accent-primary)] no-underline hover:underline"
+              >
+                {item.node.display_name}
+              </a>
+              <Show when={item.node.entry_point_tier === 1}><Badge variant="default">Tier 1</Badge></Show>
+              <Show when={item.edge_type_from_parent}>
+                <span class="font-mono text-[0.68rem] text-[var(--ink-muted)]">{item.edge_type_from_parent}</span>
+              </Show>
+              <span class="font-mono text-[0.66rem] text-[var(--ink-muted)]">{item.node.entity_kind}</span>
+            </div>
+            <Show when={item.children.length > 0}>
+              <TreeList nodes={item.children} depth={depth() + 1} />
+            </Show>
+          </li>
+        )}
+      </For>
+    </ul>
+  );
+}
+
+export default function HomePage(props: { initialOverview?: any }) {
+  const navigate = useNavigate();
+  const { config } = useSiteConfig();
+  const [query, setQuery] = createSignal("");
+  const [overview, setOverview] = createSignal<any>(props.initialOverview ?? null);
+  const [sliceData, setSliceData] = createSignal<Record<string, SliceTreeResponse>>({});
+  const [activeSliceIdx, setActiveSliceIdx] = createSignal(0);
+
+  const sliceSlugs = ["abstraction", "implementation", "cloud_interop", "sources"];
+
+  const loadOverview = async () => {
+    const res = await fetch("/api/v1/overview");
+    if (res.ok) setOverview(await res.json());
+  };
+
+  const loadSlice = async (slug: string) => {
+    if (sliceData()[slug]) return;
+    const res = await fetch(`/api/v1/graph/slice/${encodeURIComponent(slug)}`);
+    if (res.ok) {
+      const data = await res.json();
+      setSliceData((prev) => ({ ...prev, [slug]: data }));
+    }
+  };
+
+  onSettled(() => {
+    void loadOverview();
+    void Promise.all(sliceSlugs.map(loadSlice));
+  });
+
+  const handleSearch = async (e: Event) => {
+    e.preventDefault();
+    const q = query().trim();
+    if (!q) return;
+    const res = await fetch(`/api/v1/search?q=${encodeURIComponent(q)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.results?.length > 0) {
+        navigate(`/wiki/${encodeURIComponent(data.results[0].slug)}`);
+        return;
+      }
+    }
+    navigate("/explore");
+  };
+
+  const renderSlicePane = (slug: string) => {
+    const data = () => sliceData()[slug];
+    return (
+      <Show
+        when={data()}
+        fallback={
+          <div class="space-y-3 py-4">
+            <Skeleton class="h-5 w-60" />
+            <Skeleton class="h-4 w-full max-w-md" />
+          </div>
+        }
+      >
+        {(d) => (
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
+              <p class="text-sm text-[var(--ink-secondary)]">{d().slice.description}</p>
+              <div class="flex items-center gap-2 text-xs font-mono text-[var(--ink-muted)]">
+                <span>{d().totalNodesInSlice} visible</span>
+                <span>&middot;</span>
+                <span>{d().hiddenContextualEdgeCount} hidden</span>
+              </div>
+            </div>
+            <TreeList nodes={d().roots} />
+          </div>
+        )}
+      </Show>
+    );
+  };
+
+  return (
+    <div>
+      <Title>{config().siteName}</Title>
+      <Meta name="description" content={config().heroSubtitle} />
+
+      <section class="mswiki-hero-wash border-b border-[var(--border-subtle)] py-12 sm:py-16">
+        <div class="mswiki-container">
+          <div class="grid gap-10 lg:grid-cols-12 lg:items-end">
+            <div class="lg:col-span-8 space-y-5">
+              <Show when={config().eyebrowText}>
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <NeumorphEyebrow intent="secondary">{config().eyebrowText}</NeumorphEyebrow>
+                </div>
+              </Show>
+              <h1 class="text-3xl font-bold tracking-tight sm:text-5xl text-[var(--ink-primary)] leading-[1.08]">
+                {config().heroTitle}
+              </h1>
+              <p class="max-w-xl text-base leading-relaxed text-[var(--ink-secondary)] sm:text-lg">
+                {config().heroSubtitle}
+              </p>
+
+              <div class="space-y-2.5">
+                <form
+                  onSubmit={handleSearch}
+                  class="flex max-w-xl items-stretch overflow-hidden rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] shadow-soft-sm transition-shadow focus-within:border-[var(--accent-primary)] focus-within:ring-2 focus-within:ring-[var(--accent-primary)]/25"
+                >
+                  <div class="relative flex flex-1 items-center min-w-0">
+                    <SearchIcon class="pointer-events-none absolute left-3 h-4 w-4 text-[var(--ink-muted)]" />
+                    <input
+                      type="search"
+                      value={query()}
+                      onInput={(e) => setQuery(e.currentTarget.value)}
+                      placeholder={config().searchPlaceholder}
+                      class="h-11 w-full bg-transparent pl-9 pr-3 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus-visible:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    class="mswiki-hero-search-btn inline-flex h-11 shrink-0 cursor-pointer items-center justify-center border-l border-white/15 px-5 text-sm font-medium focus-visible:outline-none"
+                  >
+                    <span class="relative z-10 inline-flex items-center gap-1.5">
+                      Search <ArrowRightIcon class="h-4 w-4" />
+                    </span>
+                  </button>
+                </form>
+
+                <a
+                  href={config().aboutUrl || "/about"}
+                  class="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--accent-primary)] no-underline hover:underline"
+                >
+                  How {config().siteName} works <ArrowRightIcon class="h-3 w-3" />
+                </a>
+              </div>
+            </div>
+
+            <div class="lg:col-span-4">
+              <div class="grid grid-cols-2 gap-3">
+                <Card class="p-4">
+                  <div class="eyebrow">Entities</div>
+                  <div class="mt-1 text-2xl font-bold text-[var(--ink-primary)]">
+                    <RollingNumber value={overview()?.stats?.nodes ?? 0} />
+                  </div>
+                </Card>
+                <Card class="p-4">
+                  <div class="eyebrow">Typed Edges</div>
+                  <div class="mt-1 text-2xl font-bold text-[var(--accent-primary)]">
+                    <RollingNumber value={overview()?.stats?.edges ?? 0} />
+                  </div>
+                </Card>
+                <Card class="p-4">
+                  <div class="eyebrow">Build Claims</div>
+                  <div class="mt-1 text-2xl font-bold text-[var(--accent-verified)]">
+                    <RollingNumber value={overview()?.stats?.claims ?? 0} />
+                  </div>
+                </Card>
+                <Card class="p-4">
+                  <div class="eyebrow">Federated Peers</div>
+                  <div class="mt-1 text-2xl font-bold text-[var(--accent-advisory)]">
+                    <RollingNumber value={overview()?.stats?.peers ?? 0} />
+                  </div>
+                </Card>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="mswiki-container py-12">
+        <div class="flex flex-wrap items-end justify-between gap-4 mb-5">
+          <div class="space-y-1">
+            <div class="eyebrow inline-flex items-center gap-1.5">
+              <LayersIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+              Graph Slices
+            </div>
+            <h2 class="text-2xl font-bold tracking-tight">Same entities, different views</h2>
+            <p class="text-sm text-[var(--ink-secondary)]">
+              Switch perspectives without duplicating pages.{" "}
+              <a href="/about#slices" class="text-[var(--accent-primary)] hover:underline">
+                How slices work
+              </a>
+            </p>
+          </div>
+          <a href="/explore" class="no-underline">
+            <Button variant="outline" size="sm">
+              <FocusIcon class="h-3.5 w-3.5" /> Open Graph Explorer
+            </Button>
+          </a>
+        </div>
+
+        <Card class="p-5 sm:p-6">
+          <DirectionAwareTabs
+            value={activeSliceIdx()}
+            onChange={(id) => {
+              setActiveSliceIdx(id);
+              void loadSlice(sliceSlugs[id]);
+            }}
+            tabs={[
+              { id: 0, label: "Abstraction Slice", content: renderSlicePane("abstraction") },
+              { id: 1, label: "Implementation Slice", content: renderSlicePane("implementation") },
+              { id: 2, label: "Cloud & Interop", content: renderSlicePane("cloud_interop") },
+              { id: 3, label: "Reference Sources", content: renderSlicePane("sources") },
+            ]}
+          />
+        </Card>
+      </section>
+
+      <section class="mswiki-container py-4 space-y-4">
+        <div class="eyebrow">Featured Entries</div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <For each={(overview()?.featured ?? []).slice(0, 4)}>
+            {(item: any) => (
+              <a href={`/wiki/${encodeURIComponent(item.slug)}`} class="no-underline block group">
+                <TextureCard class="h-full transition-transform duration-150 group-hover:-translate-y-0.5">
+                  <TextureCardHeader>
+                    <Show when={(item.categories || [])[0]}>
+                      {(cat) => (
+                        <div class="mb-1.5">
+                          <Badge variant="outline">{cat()}</Badge>
+                        </div>
+                      )}
+                    </Show>
+                    <TextureCardTitle class="group-hover:text-[var(--accent-primary)] transition-colors">
+                      {item.title}
+                    </TextureCardTitle>
+                  </TextureCardHeader>
+                  <TextureCardContent class="pt-0">
+                    <p class="line-clamp-2 text-xs leading-relaxed text-[var(--ink-secondary)]">{item.summary}</p>
+                  </TextureCardContent>
+                </TextureCard>
+              </a>
+            )}
+          </For>
+        </div>
+      </section>
+
+      <Show when={config().showFederationBanner}>
+        <section class="mswiki-container py-10">
+          <QuadBeamCard innerClass="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="space-y-1.5 max-w-2xl">
+              <div class="eyebrow inline-flex items-center gap-1.5">
+                <GlobeIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
+                Wiki Federation Protocol
+              </div>
+              <h2 class="text-xl font-bold tracking-tight">Cross-link across independent wikis</h2>
+              <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                Follow related community wikis with rename-safe links that stay intact even when articles move.
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-2 shrink-0">
+              <a href="/federation" class="no-underline">
+                <Button variant="verified" size="sm">Explore Federation</Button>
+              </a>
+              <a href="/about#federation" class="no-underline">
+                <Button variant="outline" size="sm">How it works</Button>
+              </a>
+            </div>
+          </QuadBeamCard>
+        </section>
+      </Show>
+    </div>
+  );
+}
