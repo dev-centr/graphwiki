@@ -38,7 +38,7 @@ export default function ArticlePage(props: { initialData?: any }) {
   const { user, openAuthModal } = useAuth();
   const { config } = useSiteConfig();
 
-  const currentSlug = () => params.slug || "Distributed_Consensus";
+  const currentSlug = () => params.slug || "Blue_Whale";
   const [loading, setLoading] = createSignal(false);
   const [data, setData] = createSignal<any>(null);
   const [error, setError] = createSignal<string | null>(null);
@@ -112,7 +112,7 @@ export default function ArticlePage(props: { initialData?: any }) {
   };
 
   createEffect(
-    () => params.slug || "Distributed_Consensus",
+    () => params.slug || "Blue_Whale",
     (slug) => {
       if (typeof window === "undefined") return;
       const existing = effectiveData();
@@ -142,7 +142,7 @@ export default function ArticlePage(props: { initialData?: any }) {
       openAuthModal("login");
       return;
     }
-    const slug = params.slug || "Distributed_Consensus";
+    const slug = params.slug || "Blue_Whale";
     const fmts = enabledFormats();
     const chosenFormat = fmts.length > 1 && fmts.includes(editFormat()) ? editFormat() : fmts[0];
     const res = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}`, {
@@ -189,7 +189,7 @@ export default function ArticlePage(props: { initialData?: any }) {
       setClaimText("");
       setClaimSnippet("");
       setClaimMsg("Claim recorded with build scope.");
-      await loadArticle(params.slug || "WinSxS_and_Component_Store");
+      await loadArticle(params.slug || "Blue_Whale");
     } else {
       const err = await res.json();
       setClaimMsg(err.error || "Failed to record claim.");

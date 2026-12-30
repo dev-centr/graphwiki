@@ -2,7 +2,7 @@ import { Meta, Title } from "@solidjs/meta";
 import { useNavigate } from "@solidjs/router";
 import { createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { QuadBeamCard, Skeleton } from "../../ui-modern/components/ui/card.tsx";
-import { ArrowRightIcon, FocusIcon, GlobeIcon, SearchIcon } from "../../ui-modern/components/ui/icons.tsx";
+import { ArrowRightIcon, FeaturedStarIcon, FocusIcon, GlobeIcon, SearchIcon } from "../../ui-modern/components/ui/icons.tsx";
 import { useSiteConfig } from "../../ui-modern/lib/site-config-context.tsx";
 import { useClassicPage } from "../lib/classic-page-context.tsx";
 
@@ -41,13 +41,24 @@ function TopicMapBackdrop() {
   );
 }
 
-const UTC_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const UTC_MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 
-function formatUpdatedDate(iso?: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
+function formatFeaturedDate(isoDate?: string | null): string {
+  if (!isoDate) return "";
+  const m = String(isoDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) {
+    const month = Number(m[2]) - 1;
+    const day = Number(m[3]);
+    if (month >= 0 && month < 12 && day >= 1 && day <= 31) {
+      return `${UTC_MONTHS[month]} ${day}, ${m[1]}`;
+    }
+  }
+  const d = new Date(isoDate);
   if (Number.isNaN(d.getTime())) return "";
-  return `Updated ${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+  return `${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
 }
 
 export default function ClassicHomePage(props: { initialOverview?: any }) {
@@ -252,15 +263,15 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
         <div id="article-of-the-day" class="mx-auto w-full max-w-[46rem]" style={{ "margin-top": "1.5rem", "margin-bottom": "1.5rem" }}>
           <div class="mw-aotd-card">
             <div class="mw-aotd-header" style={{ "justify-content": "flex-start" }}>
-              <span style={{ "font-family": "var(--mw-mono-font)", "font-size": "0.72rem", "font-weight": "600", "letter-spacing": "0.08em", "text-transform": "uppercase", color: "var(--color-subtle)" }}>
+              <span
+                class="inline-flex items-center gap-1.5"
+                style={{ "font-family": "var(--mw-mono-font)", "font-size": "0.72rem", "font-weight": "600", "letter-spacing": "0.08em", "text-transform": "uppercase", color: "var(--color-subtle)" }}
+              >
+                <span style={{ display: "inline-flex", color: "var(--color-progressive)" }}>
+                  <FeaturedStarIcon class="h-3.5 w-3.5" />
+                </span>
                 Article of the Day
               </span>
-              <Show
-                when={articleOfTheDay()?.featured_date}
-                fallback={<Skeleton class="h-[20px] w-[78px] rounded-full" />}
-              >
-                {(d) => <span class="hybrid-badge hybrid-badge-neutral font-mono">{d()}</span>}
-              </Show>
             </div>
 
             <div class="mw-aotd-viewport">
@@ -328,7 +339,7 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
 
             <div class="mw-aotd-footer">
               <Show
-                when={formatUpdatedDate(articleOfTheDay()?.updated_at)}
+                when={formatFeaturedDate(articleOfTheDay()?.featured_date)}
                 fallback={<Skeleton class="h-4 w-32" />}
               >
                 {(label) => <span style={{ "font-size": "0.78rem", color: "var(--color-subtle)" }}>{label()}</span>}

@@ -1,3 +1,3 @@
 import type { DatabaseSync } from "node:sqlite";
-/** Idempotent brand-neutral seed for the Graph Wiki Demo instance. */
+/** Idempotent marine-biology seed for the Ocean Wiki live demo instance. */
 export declare function seedDemoDatabase(db: DatabaseSync): void;

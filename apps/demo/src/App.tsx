@@ -33,15 +33,16 @@ import "@dev-centr/graphwiki/styles.css";
 import "@dev-centr/graphwiki/ui-classic/styles.css";
 
 const DEMO_BASE = {
-  siteName: "Graph Wiki Demo",
+  siteName: "Ocean Wiki",
   eyebrowText: "DEMO",
-  heroTitle: "Distributed systems, mapped.",
-  heroSubtitle: "Consensus, storage engines, and observability — a live, graph-powered wiki.",
-  searchPlaceholder: "Try Raft, LSM-Tree, WAL, Tracing…",
+  heroTitle: "Oceans and marine life, mapped.",
+  heroSubtitle:
+    "Whales, cephalopods, coral reefs, deep-sea hydrothermal vents, migration corridors, and ocean-zone food webs — a live, graph-powered demo wiki.",
+  searchPlaceholder: "Try Blue Whale, Giant Squid, Coral Reef, Orca…",
   iconPreset: "graph-constellation" as const,
   enabledFormats: ["markdown" as const],
   showFederationBanner: true,
-  footerDisclaimer: "Interactive demo wiki powered by GraphWiki.",
+  footerDisclaimer: "Interactive Ocean Wiki demo powered by GraphWiki.",
   demoMode: true,
 };
 
@@ -72,7 +73,7 @@ function AboutSwitch() {
 function ArticleSwitch() {
   const isClassic = useIsClassic();
   const params = useParams();
-  const ssrArticle = createMemo(() => loadArticleServer(params.slug || "Distributed_Consensus"));
+  const ssrArticle = createMemo(() => loadArticleServer(params.slug || "Blue_Whale"));
   return (
     <Show when={isClassic()} fallback={<ArticlePage initialData={ssrArticle()} />}>
       <ClassicArticlePage initialData={ssrArticle()} />

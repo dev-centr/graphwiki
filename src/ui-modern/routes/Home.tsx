@@ -11,7 +11,7 @@ import {
 import { Badge } from "../components/ui/badge.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Card, QuadBeamCard, Skeleton } from "../components/ui/card.tsx";
-import { ArrowRightIcon, FocusIcon, GlobeIcon, SearchIcon } from "../components/ui/icons.tsx";
+import { ArrowRightIcon, FeaturedStarIcon, FocusIcon, GlobeIcon, SearchIcon } from "../components/ui/icons.tsx";
 import { useSiteConfig } from "../lib/site-config-context.tsx";
 
 function TopicMapBackdrop() {
@@ -49,13 +49,24 @@ function TopicMapBackdrop() {
   );
 }
 
-const UTC_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const UTC_MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 
-function formatUpdatedDate(iso?: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
+function formatFeaturedDate(isoDate?: string | null): string {
+  if (!isoDate) return "";
+  const m = String(isoDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) {
+    const month = Number(m[2]) - 1;
+    const day = Number(m[3]);
+    if (month >= 0 && month < 12 && day >= 1 && day <= 31) {
+      return `${UTC_MONTHS[month]} ${day}, ${m[1]}`;
+    }
+  }
+  const d = new Date(isoDate);
   if (Number.isNaN(d.getTime())) return "";
-  return `Updated ${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+  return `${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
 }
 
 export default function HomePage(props: { initialOverview?: any }) {
@@ -217,18 +228,11 @@ export default function HomePage(props: { initialOverview?: any }) {
         <div class="mx-auto w-full max-w-3xl">
           <Card class="overflow-hidden border-[var(--border-strong)] shadow-[var(--shadow-card)]">
             {/* Top card chrome bar: eyebrow + date pill only (category/entity tag lives inside article area) */}
-            <div class="flex min-h-[46px] flex-wrap items-center gap-2.5 border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]/65 px-5 py-2.5">
-              <div class="eyebrow">Article of the Day</div>
-              <Show
-                when={articleOfTheDay()?.featured_date}
-                fallback={<Skeleton class="h-[22px] w-[82px] rounded-full" />}
-              >
-                {(d) => (
-                  <Badge variant="outline" class="font-mono text-[0.65rem]">
-                    {d()}
-                  </Badge>
-                )}
-              </Show>
+            <div class="flex min-h-[46px] flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]/65 px-5 py-2.5">
+              <div class="eyebrow inline-flex items-center gap-1.5">
+                <FeaturedStarIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                Article of the Day
+              </div>
             </div>
 
             {/* Sharp-edged rectangular article preview borrowing exact real article styling + top-to-bottom fade */}
@@ -275,10 +279,10 @@ export default function HomePage(props: { initialOverview?: any }) {
               </div>
             </div>
 
-            {/* Bottom card footer bar: Updated date + Read article button */}
+            {/* Bottom card footer bar: Featured date + Read article button */}
             <div class="flex min-h-[58px] flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] bg-[var(--surface-muted)]/55 px-5 py-3">
               <Show
-                when={formatUpdatedDate(articleOfTheDay()?.updated_at)}
+                when={formatFeaturedDate(articleOfTheDay()?.featured_date)}
                 fallback={<Skeleton class="h-4 w-32" />}
               >
                 {(label) => <span class="text-xs text-[var(--ink-muted)]">{label()}</span>}

@@ -35,7 +35,7 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
   const { config } = useSiteConfig();
   const { setToc, setCurrentSlug, setRightRailExtra } = useClassicPage();
 
-  const currentSlug = () => params.slug || "Distributed_Consensus";
+  const currentSlug = () => params.slug || "Blue_Whale";
   const [mode, setMode] = createSignal<"read" | "edit" | "history">("read");
   const [loading, setLoading] = createSignal(false);
   const [data, setData] = createSignal<any>(null);
@@ -155,7 +155,7 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
   };
 
   createEffect(
-    () => params.slug || "Distributed_Consensus",
+    () => params.slug || "Blue_Whale",
     (slug) => {
       if (typeof window === "undefined") return;
       const existing = effectiveData();
@@ -193,7 +193,7 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
       openAuthModal("login");
       return;
     }
-    const slug = params.slug || "Distributed_Consensus";
+    const slug = params.slug || "Blue_Whale";
     const fmts = enabledFormats();
     const chosenFormat = fmts.length > 1 && fmts.includes(editFormat()) ? editFormat() : fmts[0];
     const res = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}`, {
@@ -240,7 +240,7 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
       setClaimText("");
       setClaimSnippet("");
       setClaimMsg("Version note recorded.");
-      await loadArticle(params.slug || "Distributed_Consensus");
+      await loadArticle(params.slug || "Blue_Whale");
     } else {
       const err = await res.json();
       setClaimMsg(err.error || "Failed to record note.");

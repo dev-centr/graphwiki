@@ -466,7 +466,7 @@ export default function App(props: { demoUrl: string }) {
                 <div class="aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
                   <img
                     src="/previews/theme-modern.png"
-                    alt="Modern Fluent Graph Wiki Demo preview"
+                    alt="Modern Fluent Ocean Wiki live demo preview"
                     class="h-full w-full object-cover object-top"
                   />
                 </div>
@@ -491,7 +491,7 @@ export default function App(props: { demoUrl: string }) {
                 <div class="aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
                   <img
                     src="/previews/theme-classic.png"
-                    alt="Classic Vector 2022 Graph Wiki Demo preview"
+                    alt="Classic Vector 2022 Ocean Wiki live demo preview"
                     class="h-full w-full object-cover object-top"
                   />
                 </div>
@@ -683,7 +683,7 @@ export default function App(props: { demoUrl: string }) {
             <div class="flex flex-wrap items-center justify-between gap-2">
               <Badge variant="default">Developer &amp; Owner Showcase</Badge>
               <a href={props.demoUrl} target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-[var(--accent-primary)] hover:underline">
-                See the clean reader view in Graph Wiki Demo ↗
+                See the clean reader view in Ocean Wiki (Live Demo) ↗
               </a>
             </div>
             <PipelineWorkbench />

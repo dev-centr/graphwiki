@@ -9,6 +9,7 @@ import {
 } from "../src/core/config-digest.ts";
 import { DEFAULT_SITE_CONFIG } from "../src/core/site-config.ts";
 import { createGraphWikiApi } from "../src/core/api.ts";
+import { renderWikiMarkup } from "../src/core/render.ts";
 import { openGraphWikiDb } from "../src/core/schema.ts";
 import { seedDemoDatabase } from "../src/core/seed-demo.ts";
 
@@ -167,7 +168,7 @@ test("Demo Admin overlay isolates customizations per session and exports/imports
 test("Core demo seed supports graph slices, ego-graph, and FTS5 search", async () => {
   const db = openGraphWikiDb(":memory:");
   seedDemoDatabase(db);
-  const api = createGraphWikiApi({ db, baseConfig: { siteName: "Graph Wiki Demo" } });
+  const api = createGraphWikiApi({ db, baseConfig: { siteName: "Ocean Wiki" } });
 
   const ov = await (await api(new Request("http://demo.test/api/v1/overview"))).json();
   assert.ok(ov.stats.pages >= 10);
@@ -176,11 +177,19 @@ test("Core demo seed supports graph slices, ego-graph, and FTS5 search", async (
   const abs = await (await api(new Request("http://demo.test/api/v1/graph/slice/abstraction"))).json();
   assert.ok(abs.roots.length >= 3);
 
-  const ego = await (await api(new Request("http://demo.test/api/v1/graph/ego/impl%3Araft"))).json();
-  assert.equal(ego.focus.node_key, "impl:raft");
+  const ego = await (await api(new Request("http://demo.test/api/v1/graph/ego/impl%3Ablue-whale"))).json();
+  assert.equal(ego.focus.node_key, "impl:blue-whale");
 
-  const search = await (await api(new Request("http://demo.test/api/v1/search?q=Raft"))).json();
-  assert.ok(search.results.some((r) => r.slug === "Raft_Protocol"));
+  const search = await (await api(new Request("http://demo.test/api/v1/search?q=Whale"))).json();
+  assert.ok(search.results.some((r) => r.slug === "Blue_Whale"));
+
+  const imgHtml = renderWikiMarkup("![Blue whale](/media/blue-whale.jpg)").html;
+  assert.equal(
+    imgHtml,
+    '<figure class="wiki-figure"><img src="/media/blue-whale.jpg" alt="Blue whale" loading="lazy" /><figcaption>Blue whale</figcaption></figure>'
+  );
+  const unsafeHtml = renderWikiMarkup("![Bad](javascript:alert(1))").html;
+  assert.ok(!unsafeHtml.includes("<img"));
 });
 
 test("enabledFormats defaults to markdown, enforces page save restrictions, and validates in Config Digest", async () => {
@@ -197,10 +206,10 @@ test("enabledFormats defaults to markdown, enforces page save restrictions, and 
 
     // Saving wikitext fails while disabled
     const blocked = await api(
-      new Request("http://demo.test/api/v1/pages/Raft_Protocol", {
+      new Request("http://demo.test/api/v1/pages/Blue_Whale", {
         method: "PUT",
         headers,
-        body: JSON.stringify({ title: "Raft Protocol", content: "== Overview ==", contentModel: "wikitext" }),
+        body: JSON.stringify({ title: "Blue Whale", content: "== Overview ==", contentModel: "wikitext" }),
       })
     );
     assert.equal(blocked.status, 400);
@@ -218,10 +227,10 @@ test("enabledFormats defaults to markdown, enforces page save restrictions, and 
 
     // Saving wikitext now succeeds
     const allowed = await api(
-      new Request("http://demo.test/api/v1/pages/Raft_Protocol", {
+      new Request("http://demo.test/api/v1/pages/Blue_Whale", {
         method: "PUT",
         headers,
-        body: JSON.stringify({ title: "Raft Protocol", content: "== Overview ==", contentModel: "wikitext" }),
+        body: JSON.stringify({ title: "Blue Whale", content: "== Overview ==", contentModel: "wikitext" }),
       })
     );
     assert.equal(allowed.status, 200);

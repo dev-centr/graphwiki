@@ -17,167 +17,203 @@ interface DemoPage {
 
 const DEMO_PAGES: DemoPage[] = [
   {
-    slug: "Distributed_Consensus",
-    title: "Distributed Consensus",
-    summary: "Vendor-neutral abstraction for reaching agreement across replicated state machines under faults and partitions.",
-    categories: ["Abstractions", "Distributed Systems"],
-    nodeKey: "abs:consensus",
+    slug: "Pelagic_Ocean_Zones",
+    title: "Pelagic Ocean Zones",
+    summary: "Vertical stratification of the open ocean from sunlit epipelagic waters down to pitch-black abyssal plains.",
+    categories: ["Ocean Zones", "Habitats"],
+    nodeKey: "abs:pelagic-zones",
     entityKind: "abstraction",
     entryPointTier: 1,
     sliceTags: ["abstraction"],
     body: `## Overview
-Distributed consensus allows a cluster of nodes to agree on a single ordered log even when nodes crash or network links delay packets.
+Marine biologists divide the open water column into five depth zones defined by sunlight penetration, hydrostatic pressure, and temperature gradients.
 
-## Concrete Implementations
-- [[Raft_Protocol|Raft Protocol]] — understandable leader-based replicated log.
-- [[Write_Ahead_Log|Write-Ahead Log]] — durable local storage anchoring committed entries.`,
+## Primary Zones
+- **Epipelagic (0–200 m):** Sunlit surface layer sustaining photosynthesis, kelp forests, and [[Great_Barrier_Reef|coral reefs]].
+- **Mesopelagic (200–1,000 m):** Dim twilight zone traversed nightly by migrating lanternfish and [[Giant_Squid|giant squid]].
+- **Bathypelagic & Abyssal (1,000–6,000 m):** Cold, dark high-pressure realm anchored by [[Hydrothermal_Vent_Ecosystems|hydrothermal vents]].`,
   },
   {
-    slug: "Durable_Storage_Engines",
-    title: "Durable Storage Engines",
-    summary: "Persistence abstractions trading write amplification, read latency, and crash recovery guarantees.",
-    categories: ["Abstractions", "Storage"],
-    nodeKey: "abs:storage",
+    slug: "Marine_Cetaceans",
+    title: "Marine Cetaceans",
+    summary: "Fully aquatic marine mammals including baleen giants and echolocating toothed whales, dolphins, and porpoises.",
+    categories: ["Marine Mammals", "Taxonomy"],
+    nodeKey: "abs:cetaceans",
     entityKind: "abstraction",
     entryPointTier: 1,
     sliceTags: ["abstraction"],
     body: `## Overview
-Storage engines organize bytes on disk so concurrent reads and writes remain fast and crash-safe.
+Cetaceans evolved from terrestrial artiodactyl ancestors roughly 50 million years ago into streamlined ocean swimmers spanning polar pack ice to tropical trenches.
 
-## Key Components
-- [[LSM_Tree|LSM-Tree]] — append-friendly log-structured merge tree.
-- [[Write_Ahead_Log|Write-Ahead Log]] — sequential recovery log before compaction.`,
+## Featured Species
+- [[Blue_Whale|Blue Whale]] — filter-feeding baleen whale and the largest animal known to have lived.
+- [[Orca|Orca]] — apex toothed cetacean with culturally transmitted vocal dialects and hunting strategies.`,
   },
   {
-    slug: "Service_Observability",
-    title: "Service Observability",
-    summary: "Unified abstraction covering traces, metrics, and structured logs for diagnosing live distributed systems.",
-    categories: ["Abstractions", "Operations"],
-    nodeKey: "abs:observability",
+    slug: "Coral_Reef_Symbiosis",
+    title: "Coral Reef Symbiosis",
+    summary: "Mutualistic partnership between reef-building stony corals, photosynthetic zooxanthellae, and reef fauna.",
+    categories: ["Ecology", "Habitats"],
+    nodeKey: "abs:reef-symbiosis",
     entityKind: "abstraction",
     entryPointTier: 1,
     sliceTags: ["abstraction"],
     body: `## Overview
-Observability lets teams infer internal system state solely from external telemetry signals.
+Coral reefs thrive in nutrient-poor tropical seas because stony coral polyps shelter photosynthetic algae (*Symbiodiniaceae*) that supply up to 90% of the host's daily energy.
 
-## Concrete Signals
-- [[Distributed_Tracing|Distributed Tracing]] — causal request spans across service hops.`,
+## Representative Reef
+- [[Great_Barrier_Reef|Great Barrier Reef]] — world's largest interconnected coral reef system spanning over 2,300 km.`,
   },
   {
-    slug: "Zero_Trust_Ingress",
-    title: "Zero-Trust Ingress",
-    summary: "Identity-aware routing and policy enforcement at the edge without relying on flat network perimeters.",
-    categories: ["Abstractions", "Networking"],
-    nodeKey: "abs:ingress",
+    slug: "Chemosynthetic_Deep_Sea",
+    title: "Chemosynthetic Deep Sea",
+    summary: "Sunlight-free food webs powered by bacteria oxidizing hydrogen sulfide and methane emerging from the seafloor.",
+    categories: ["Deep Sea", "Ecology"],
+    nodeKey: "abs:chemosynthesis",
     entityKind: "abstraction",
     entryPointTier: 1,
     sliceTags: ["abstraction"],
     body: `## Overview
-Modern ingress layers authenticate every request, enforce rate limits, and route traffic by capability rather than IP subnet.
+Far below the reach of sunlight, chemosynthetic microbes convert volcanic fluids and dissolved minerals into organic carbon that sustains dense oasis communities.
 
-## Related
-- [[API_Gateway|API Gateway]] — concrete edge proxy enforcing auth and schema routing.`,
+## Active Sites
+- [[Hydrothermal_Vent_Ecosystems|Hydrothermal Vent Ecosystems]] — mineral chimneys colonized by giant tube worms and vent crabs.`,
   },
   {
-    slug: "Raft_Protocol",
-    title: "Raft Protocol",
-    summary: "Leader-based consensus algorithm separating leader election, log replication, and safety invariants.",
-    categories: ["Implementations", "Distributed Systems"],
-    nodeKey: "impl:raft",
+    slug: "Blue_Whale",
+    title: "Blue Whale",
+    summary: "The largest animal on Earth, migrating thousands of kilometers annually between polar krill blooms and temperate calving grounds.",
+    categories: ["Whales", "Marine Mammals"],
+    nodeKey: "impl:blue-whale",
     entityKind: "implementation",
     entryPointTier: 1,
     sliceTags: ["implementation"],
     body: `## Overview
-Raft ensures every replicated node executes the exact same sequence of commands once committed by a quorum.
+The blue whale (*Balaenoptera musculus*) is a rorqual baleen whale capable of engulfing up to 90 metric tons of krill-laden water in a single lunge dive. Its low-frequency 14–20 Hz songs travel hundreds of kilometers through the deep sound channel.
+
+![Blue whale gliding through sunlit pelagic ocean water](/media/blue-whale.jpg)
+
+## Quick Facts
+| Metric | Typical Range |
+| --- | --- |
+| Body Length | 24–30 m |
+| Adult Mass | 100–170 metric tons |
+| Routine Dive Depth | 100–200 m (max ~500 m) |
+| Vocalization Level | 180–188 dB re 1 µPa |
 
 > [!WARNING]
-> Asymmetric network partitions can trigger unnecessary leader churn unless Pre-Vote extensions are enabled.`,
+> Commercial vessel strikes and underwater shipping noise remain major conservation pressures along coastal migration corridors.
+
+## Related Topics
+- [[Marine_Cetaceans|Marine Cetaceans]] — evolutionary lineage and baleen filter feeding.
+- [[Orca|Orca]] — the only natural predator known to target adult blue whales.
+- [[Pelagic_Ocean_Zones|Pelagic Ocean Zones]] — epipelagic krill shelves and upwelling zones.`,
   },
   {
-    slug: "LSM_Tree",
-    title: "LSM-Tree",
-    summary: "Log-structured merge tree buffering writes in memory and flushing sorted immutable SSTables to disk.",
-    categories: ["Implementations", "Storage"],
-    nodeKey: "impl:lsm-tree",
+    slug: "Giant_Squid",
+    title: "Giant Squid",
+    summary: "Elusive deep-water cephalopod equipped with the largest eyes in the animal kingdom and serrated feeding tentacle clubs.",
+    categories: ["Cephalopods", "Deep Sea"],
+    nodeKey: "impl:giant-squid",
     entityKind: "implementation",
-    entryPointTier: 0,
+    entryPointTier: 1,
     sliceTags: ["implementation"],
     body: `## Overview
-LSM-Trees excel at high-throughput random writes by converting them into sequential memtable flushes and background compactions.`,
+The giant squid (*Architeuthis dux*) inhabits continental slopes and submarine canyons in the mesopelagic twilight zone, growing up to 12–13 meters from mantle tip to feeding tentacles.
+
+![Giant squid drifting through the bioluminescent midnight zone](/media/giant-squid.jpg)
+
+## Anatomy & Predation
+- **Eyes:** Dinner-plate diameter (up to 27 cm) tuned to detect faint bioluminescent flashes from approaching sperm whales.
+- **Habitat:** Linked closely to nutrient-rich [[Pelagic_Ocean_Zones|mesopelagic slopes]] between 300 and 1,000 meters.
+- **Cataloging:** Documented via deep-towed ROV cameras in the [[Ocean_Field_Catalog|Ocean Field Catalog]].`,
   },
   {
-    slug: "Write_Ahead_Log",
-    title: "Write-Ahead Log",
-    summary: "Append-only sequential journal recording state transitions before mutating primary index structures.",
-    categories: ["Implementations", "Storage"],
-    nodeKey: "impl:wal",
+    slug: "Orca",
+    title: "Orca",
+    summary: "Apex oceanic dolphin organized into matrilineal pods with distinct vocal dialects and specialized prey cultures.",
+    categories: ["Whales", "Marine Mammals"],
+    nodeKey: "impl:orca",
     entityKind: "subsystem",
     entryPointTier: 0,
     sliceTags: ["implementation"],
     body: `## Overview
-Every durable mutation writes a checksummed record to the WAL before acknowledging success to clients.`,
+Orcas (*Orcinus orca*) are the largest members of the dolphin family (*Delphinidae*) and occupy every ocean basin from Antarctic sea ice to warm equatorial currents.
+
+## Pod Cultures
+Different ecotypes rarely interbreed and maintain completely separate foraging traditions — from salmon-specialist resident pods to transient marine-mammal hunters that occasionally pursue [[Blue_Whale|blue whales]].`,
   },
   {
-    slug: "Distributed_Tracing",
-    title: "Distributed Tracing",
-    summary: "Context propagation format linking spans across RPC boundaries with shared trace IDs.",
-    categories: ["Cloud & Interop", "Operations"],
-    nodeKey: "cloud:tracing",
+    slug: "Great_Barrier_Reef",
+    title: "Great Barrier Reef",
+    summary: "World's largest coral reef ecosystem spanning roughly 2,900 individual reefs off the coast of Queensland, Australia.",
+    categories: ["Reefs", "Habitats"],
+    nodeKey: "cloud:coral-reef",
     entityKind: "cloud_service",
     entryPointTier: 1,
     sliceTags: ["cloud_interop"],
     body: `## Overview
-W3C Trace Context propagates \`traceparent\` headers across HTTP and gRPC services so latency bottlenecks appear immediately.`,
+Visible from low Earth orbit, the Great Barrier Reef supports over 1,500 fish species, 400 coral species, sea turtles, manta rays, and seasonal humpback nurseries in sunlit shallow lagoons.
+
+![Tropical coral reef ecosystem with staghorn corals and clownfish](/media/coral-reef.jpg)
+
+## Ecological Foundation
+Its calcium carbonate architecture is built through [[Coral_Reef_Symbiosis|coral reef symbiosis]] inside the nutrient-clear upper shelf of the [[Pelagic_Ocean_Zones|epipelagic zone]].`,
   },
   {
-    slug: "API_Gateway",
-    title: "API Gateway",
-    summary: "Single ingress proxy handling TLS termination, JWT verification, quota limits, and canary splits.",
-    categories: ["Cloud & Interop", "Networking"],
-    nodeKey: "cloud:api-gateway",
+    slug: "Hydrothermal_Vent_Ecosystems",
+    title: "Hydrothermal Vent Ecosystems",
+    summary: "Deep-sea volcanic oases where superheated mineral plumes support dense clusters of giant tube worms and vent crabs.",
+    categories: ["Deep Sea", "Habitats"],
+    nodeKey: "cloud:hydrothermal-vents",
     entityKind: "cloud_service",
     entryPointTier: 0,
     sliceTags: ["cloud_interop"],
     body: `## Overview
-Decouples edge security policies from internal business services and publishes trace spans automatically.`,
+Black smoker chimneys form along mid-ocean ridges where seawater percolates through hot basaltic crust, heats above 350 °C, and erupts back into near-freezing abyssal water rich in metal sulfides.
+
+![Deep-sea black smoker hydrothermal vent surrounded by giant tube worms](/media/hydrothermal-vent.jpg)
+
+## Oasis Life
+Giant tube worms (*Riftia pachyptila*) lack mouths and digestive tracts, relying completely on internal [[Chemosynthetic_Deep_Sea|chemosynthetic bacteria]] to oxidize hydrogen sulfide.`,
   },
   {
-    slug: "Designing_Data_Intensive_Refs",
-    title: "Core Reference Index",
-    summary: "Curated bibliography of papers, RFCs, and open benchmarks covering consensus and storage.",
+    slug: "Ocean_Field_Catalog",
+    title: "Ocean Field Catalog",
+    summary: "Curated index of public oceanographic expeditions, acoustic whale surveys, and deep-sea ROV image archives.",
     categories: ["Sources"],
-    nodeKey: "src:core-refs",
+    nodeKey: "src:ocean-catalog",
     entityKind: "source_repo",
     entryPointTier: 1,
     sliceTags: ["sources"],
-    body: `## Primary References
-- Raft extended paper (Ongaro & Ousterhout)
-- W3C Trace Context specification
-- SQLite Write-Ahead Logging internals`,
+    body: `## Primary Expeditions & Archives
+- **NOAA Ocean Exploration:** Multibeam bathymetry and live ROV video streams across seamounts and vent fields.
+- **MBARI Deep-Sea Guide:** Taxonomic records of mesopelagic cephalopods including [[Giant_Squid|Architeuthis dux]].
+- **IWC Cetacean Assessments:** Long-term migration tracking and acoustic density surveys for [[Blue_Whale|blue whales]].`,
   },
 ];
 
 const DEMO_EDGES: Array<[string, string, EdgeType, number]> = [
-  ["abs:consensus", "impl:raft", "implements", 1],
-  ["abs:storage", "impl:lsm-tree", "implements", 1],
-  ["abs:storage", "impl:wal", "contains", 1],
-  ["abs:observability", "cloud:tracing", "implements", 1],
-  ["abs:ingress", "cloud:api-gateway", "implements", 1],
-  ["impl:raft", "impl:wal", "depends_on", 0],
-  ["impl:lsm-tree", "impl:wal", "depends_on", 0],
-  ["cloud:api-gateway", "cloud:tracing", "depends_on", 0],
-  ["src:core-refs", "abs:consensus", "documents", 1],
-  ["src:core-refs", "impl:lsm-tree", "documents", 1],
+  ["abs:cetaceans", "impl:blue-whale", "implements", 1],
+  ["abs:cetaceans", "impl:orca", "contains", 1],
+  ["abs:pelagic-zones", "impl:giant-squid", "implements", 1],
+  ["abs:reef-symbiosis", "cloud:coral-reef", "implements", 1],
+  ["abs:chemosynthesis", "cloud:hydrothermal-vents", "implements", 1],
+  ["impl:orca", "impl:blue-whale", "depends_on", 0],
+  ["impl:giant-squid", "abs:pelagic-zones", "depends_on", 0],
+  ["cloud:hydrothermal-vents", "abs:pelagic-zones", "depends_on", 0],
+  ["src:ocean-catalog", "impl:blue-whale", "documents", 1],
+  ["src:ocean-catalog", "impl:giant-squid", "documents", 1],
+  ["src:ocean-catalog", "cloud:hydrothermal-vents", "documents", 1],
 ];
 
-/** Idempotent brand-neutral seed for the Graph Wiki Demo instance. */
+/** Idempotent marine-biology seed for the Ocean Wiki live demo instance. */
 export function seedDemoDatabase(db: DatabaseSync): void {
   const existing = (db.prepare("SELECT COUNT(*) AS c FROM pages").get() as { c: number }).c;
   if (existing > 0) return;
 
   const graph = new GraphRepository(db);
   const fed = new FederationService(db);
-  // Default slice definitions are seeded brand-neutrally by GRAPHWIKI_SCHEMA_SQL.
 
   for (const p of DEMO_PAGES) {
     const rendered = renderWikiMarkup(p.body);
@@ -185,11 +221,22 @@ export function seedDemoDatabase(db: DatabaseSync): void {
       .prepare(
         "INSERT INTO pages (title, full_title, slug, rendered_html, rendered_toc_json, plain_text, categories_json, summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
       )
-      .run(p.title, p.title, p.slug, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, JSON.stringify(p.categories), p.summary);
+      .run(
+        p.title,
+        p.title,
+        p.slug,
+        rendered.html,
+        JSON.stringify(rendered.toc),
+        rendered.plainText,
+        JSON.stringify(p.categories),
+        p.summary
+      );
     const pageId = Number(ins.lastInsertRowid);
     const rev = db
-      .prepare("INSERT INTO revisions (page_id, raw_content, summary, author_name, source_kind, size_bytes) VALUES (?, ?, ?, ?, ?, ?)")
-      .run(pageId, p.body, "Initial demo seed", "demo-seed", "seed", Buffer.byteLength(p.body));
+      .prepare(
+        "INSERT INTO revisions (page_id, raw_content, summary, author_name, source_kind, size_bytes) VALUES (?, ?, ?, ?, ?, ?)"
+      )
+      .run(pageId, p.body, "Initial Ocean Wiki seed", "ocean-seed", "seed", Buffer.byteLength(p.body));
     db.prepare("UPDATE pages SET latest_rev_id = ? WHERE id = ?").run(rev.lastInsertRowid, pageId);
     db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, ?, ?)").run(
       p.slug,
@@ -213,29 +260,29 @@ export function seedDemoDatabase(db: DatabaseSync): void {
     graph.addEdge({ fromNodeKey: from, toNodeKey: to, edgeType, rootEligible: Boolean(rootEligible) });
   }
 
-  const raft = graph.getNodeByKey("impl:raft");
-  const wal = graph.getNodeByKey("impl:wal");
-  if (raft) {
+  const whale = graph.getNodeByKey("impl:blue-whale");
+  const squid = graph.getNodeByKey("impl:giant-squid");
+  if (whale) {
     graph.addClaim({
-      nodeId: raft.id,
-      pageId: raft.page_id,
-      scopeKey: "raft-v2",
-      scopeLabel: "Production Cluster v2.4",
-      claimSummary: "Pre-Vote prevents split-brain leader disruptions during transient asymmetric network links.",
+      nodeId: whale.id,
+      pageId: whale.page_id,
+      scopeKey: "NOAA-SO-2026",
+      scopeLabel: "Southern Ocean Acoustic Survey 2026",
+      claimSummary: "Antarctic blue whale Z-call detections increased across late-autumn ice-edge hydrophones.",
       verificationStatus: "verified",
-      authorName: "demo-sre",
+      authorName: "ocean-survey",
       authorTier: "maintainer",
     });
   }
-  if (wal) {
+  if (squid) {
     graph.addClaim({
-      nodeId: wal.id,
-      pageId: wal.page_id,
-      scopeKey: "wal-fsync",
-      scopeLabel: "NVMe Baseline",
-      claimSummary: "Group-commit batching cuts fsync overhead by ~60% at p99 under concurrent appends.",
+      nodeId: squid.id,
+      pageId: squid.page_id,
+      scopeKey: "MBARI-ROV-2025",
+      scopeLabel: "Monterey Canyon ROV Log 2025",
+      claimSummary: "Submersible low-light cameras documented mesopelagic squid hovering motionless at 715 m depth.",
       verificationStatus: "observed",
-      authorName: "storage-lab",
+      authorName: "deep-rov-team",
       authorTier: "community",
     });
   }
