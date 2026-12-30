@@ -186,15 +186,15 @@ const flyingDoc = (
       },
     }),
     [
+      group("TitleBar", [rect(14, 3, 1.5, [0, -7.5]), fill(accentHex)]),
+      group("Line1", [rect(14, 1.8, 0.9, [0, -2]), fill("#94A3B8")]),
+      group("Line2", [rect(11, 1.8, 0.9, [-1.5, 2.5]), fill("#CBD5E1")]),
+      group("Line3", [rect(13, 1.8, 0.9, [-0.5, 7]), fill("#CBD5E1")]),
       group("Paper", [
         rect(22, 27, 2.5),
         fill("#FFFFFF"),
         stroke("#64748B", 1.3),
       ]),
-      group("TitleBar", [rect(14, 3, 1.5, [0, -7.5]), fill(accentHex)]),
-      group("Line1", [rect(14, 1.8, 0.9, [0, -2]), fill("#94A3B8")]),
-      group("Line2", [rect(11, 1.8, 0.9, [-1.5, 2.5]), fill("#CBD5E1")]),
-      group("Line3", [rect(13, 1.8, 0.9, [-0.5, 7]), fill("#CBD5E1")]),
     ]
   );
 
@@ -326,21 +326,9 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
         },
       }),
       [
-        // Handle extending down-left
-        group(
-          "Handle",
-          [rect(6, 22, 3), fill("#7C4A22"), stroke("#452710", 1.4)],
-          shapeTransform([-14, 15], [0, 0], [100, 100], 42)
-        ),
-        // Hand gripping handle
-        group("GripHand", [
-          ellipse(12, 10, [-15, 16]),
-          fill("#F0BE96"),
-          stroke("#8C5530", 1.3),
-        ]),
-        // Glass lens tint
-        group("Lens", [ellipse(26, 26), fill("#7DD3FC", 40)]),
-        // Specular glint on glass
+        // Rim & glint on top of translucent lens, handle & hand behind
+        group("InnerRim", [ellipse(25, 25), stroke("#60A5FA", 1.2, 80)]),
+        group("Rim", [ellipse(28, 28), stroke("#1E40AF", 4)]),
         group("Glint", [
           path(
             [
@@ -352,9 +340,17 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
           ),
           stroke("#FFFFFF", 2.4, 88),
         ]),
-        // Metal rim
-        group("Rim", [ellipse(28, 28), stroke("#1E40AF", 4)]),
-        group("InnerRim", [ellipse(25, 25), stroke("#60A5FA", 1.2, 80)]),
+        group("Lens", [ellipse(26, 26), fill("#7DD3FC", 40)]),
+        group("GripHand", [
+          ellipse(12, 10, [-15, 16]),
+          fill("#F0BE96"),
+          stroke("#8C5530", 1.3),
+        ]),
+        group(
+          "Handle",
+          [rect(6, 22, 3), fill("#7C4A22"), stroke("#452710", 1.4)],
+          shapeTransform([-14, 15], [0, 0], [100, 100], 42)
+        ),
       ]
     ),
 
@@ -379,95 +375,14 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
         },
       }),
       [
-        // Bone hairpin sticking out left-top of hair
-        group(
-          "BoneHairpin",
-          [
-            rect(22, 4.5, 2),
-            fill("#F8FAFC"),
-            stroke("#64748B", 1.2),
-            ellipse(5.5, 5.5, [-11, -2.5]),
-            fill("#F8FAFC"),
-            stroke("#64748B", 1.2),
-            ellipse(5.5, 5.5, [-11, 2.5]),
-            fill("#F8FAFC"),
-            stroke("#64748B", 1.2),
-          ],
-          shapeTransform([-18, -19], [0, 0], [100, 100], 32)
-        ),
-        // Shaggy hair silhouette behind head
-        group("BackHair", [
-          ellipse(46, 40, [-2, -6]),
+        // Lottie renders shape group items top-to-bottom (first item in front, last behind)
+        // Top hair fringe tuft
+        group("HairFringe", [
+          ellipse(24, 10, [-2, -16]),
           fill("#4A2E1B"),
-          ellipse(18, 16, [-19, 1]),
-          fill("#4A2E1B"),
-          ellipse(17, 15, [15, -13]),
-          fill("#4A2E1B"),
-          ellipse(16, 15, [-14, -18]),
-          fill("#4A2E1B"),
-          ellipse(18, 13, [4, -22]),
+          ellipse(12, 8, [10, -15]),
           fill("#4A2E1B"),
         ]),
-        // Left ear
-        group("Ear", [ellipse(9, 11, [-17, 1]), fill("#E5AE84"), stroke("#8C5530", 1.2)]),
-        // Face ellipse
-        group("Face", [ellipse(34, 32, [3, 2]), fill("#F0BE96"), stroke("#8C5530", 1.3)]),
-        // Bushy beard around chin
-        group("Beard", [
-          ellipse(34, 17, [4, 14]),
-          fill("#4A2E1B"),
-          ellipse(14, 12, [-8, 12]),
-          fill("#4A2E1B"),
-          ellipse(14, 12, [15, 11]),
-          fill("#4A2E1B"),
-        ]),
-        // Open curious mouth
-        group("Mouth", [ellipse(9, 7, [7, 12]), fill("#3B1F11")]),
-        // Round cartoon nose
-        group("Nose", [ellipse(9, 7.5, [11, 3]), fill("#E3A67C"), stroke("#8C5530", 1.1)]),
-        // White eyes
-        group("EyesWhite", [
-          ellipse(10, 10.5, [2, -3.5]),
-          fill("#FFFFFF"),
-          stroke("#3B1F11", 1.2),
-          ellipse(9.5, 10, [11.5, -3.5]),
-          fill("#FFFFFF"),
-          stroke("#3B1F11", 1.2),
-        ]),
-        // Darting pupils tracking documents
-        group(
-          "Pupils",
-          [
-            ellipse(4.2, 4.2, [3.5, -3.2]),
-            fill("#0F172A"),
-            ellipse(4.0, 4.0, [13, -3.2]),
-            fill("#0F172A"),
-            ellipse(1.5, 1.5, [4.3, -4.1]),
-            fill("#FFFFFF"),
-            ellipse(1.4, 1.4, [13.8, -4.1]),
-            fill("#FFFFFF"),
-          ],
-          {
-            ty: "tr",
-            p: {
-              a: 1,
-              k: [
-                kf(0, [-1, 0], false),
-                kf(30, [2, 1.2], false),
-                kf(60, [2.2, -0.5], false),
-                kf(90, [-0.5, -1], false),
-                kfEnd(120, [-1, 0]),
-              ],
-            },
-            a: staticProp([0, 0]),
-            s: staticProp([100, 100]),
-            r: staticProp(0),
-            o: staticProp(100),
-            sk: staticProp(0),
-            sa: staticProp(0),
-            nm: "Transform",
-          }
-        ),
         // Thick furrowed animated unibrow
         group(
           "Unibrow",
@@ -506,13 +421,95 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
             nm: "Transform",
           }
         ),
-        // Top hair fringe tuft
-        group("HairFringe", [
-          ellipse(24, 10, [-2, -16]),
+        // Darting pupils tracking documents
+        group(
+          "Pupils",
+          [
+            ellipse(1.5, 1.5, [4.3, -4.1]),
+            fill("#FFFFFF"),
+            ellipse(1.4, 1.4, [13.8, -4.1]),
+            fill("#FFFFFF"),
+            ellipse(4.2, 4.2, [3.5, -3.2]),
+            fill("#0F172A"),
+            ellipse(4.0, 4.0, [13, -3.2]),
+            fill("#0F172A"),
+          ],
+          {
+            ty: "tr",
+            p: {
+              a: 1,
+              k: [
+                kf(0, [-1, 0], false),
+                kf(30, [2, 1.2], false),
+                kf(60, [2.2, -0.5], false),
+                kf(90, [-0.5, -1], false),
+                kfEnd(120, [-1, 0]),
+              ],
+            },
+            a: staticProp([0, 0]),
+            s: staticProp([100, 100]),
+            r: staticProp(0),
+            o: staticProp(100),
+            sk: staticProp(0),
+            sa: staticProp(0),
+            nm: "Transform",
+          }
+        ),
+        // White eyes
+        group("EyesWhite", [
+          ellipse(10, 10.5, [2, -3.5]),
+          fill("#FFFFFF"),
+          stroke("#3B1F11", 1.2),
+          ellipse(9.5, 10, [11.5, -3.5]),
+          fill("#FFFFFF"),
+          stroke("#3B1F11", 1.2),
+        ]),
+        // Round cartoon nose
+        group("Nose", [ellipse(9, 7.5, [11, 3]), fill("#E3A67C"), stroke("#8C5530", 1.1)]),
+        // Open curious mouth
+        group("Mouth", [ellipse(9, 7, [7, 12]), fill("#3B1F11")]),
+        // Bushy beard around chin
+        group("Beard", [
+          ellipse(34, 17, [4, 14]),
           fill("#4A2E1B"),
-          ellipse(12, 8, [10, -15]),
+          ellipse(14, 12, [-8, 12]),
+          fill("#4A2E1B"),
+          ellipse(14, 12, [15, 11]),
           fill("#4A2E1B"),
         ]),
+        // Face ellipse
+        group("Face", [ellipse(34, 32, [3, 2]), fill("#F0BE96"), stroke("#8C5530", 1.3)]),
+        // Left ear
+        group("Ear", [ellipse(9, 11, [-17, 1]), fill("#E5AE84"), stroke("#8C5530", 1.2)]),
+        // Shaggy hair silhouette behind head
+        group("BackHair", [
+          ellipse(46, 40, [-2, -6]),
+          fill("#4A2E1B"),
+          ellipse(18, 16, [-19, 1]),
+          fill("#4A2E1B"),
+          ellipse(17, 15, [15, -13]),
+          fill("#4A2E1B"),
+          ellipse(16, 15, [-14, -18]),
+          fill("#4A2E1B"),
+          ellipse(18, 13, [4, -22]),
+          fill("#4A2E1B"),
+        ]),
+        // Bone hairpin sticking out left-top of hair
+        group(
+          "BoneHairpin",
+          [
+            rect(22, 4.5, 2),
+            fill("#F8FAFC"),
+            stroke("#64748B", 1.2),
+            ellipse(5.5, 5.5, [-11, -2.5]),
+            fill("#F8FAFC"),
+            stroke("#64748B", 1.2),
+            ellipse(5.5, 5.5, [-11, 2.5]),
+            fill("#F8FAFC"),
+            stroke("#64748B", 1.2),
+          ],
+          shapeTransform([-18, -19], [0, 0], [100, 100], 32)
+        ),
       ]
     ),
 
@@ -569,11 +566,19 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
         },
       }),
       [
-        // Legs & feet
-        group("LeftLeg", [rect(10, 18, 4, [-10, 22]), fill("#E3A67C"), stroke("#8C5530", 1.2)]),
-        group("RightLeg", [rect(10, 18, 4, [10, 22]), fill("#E3A67C"), stroke("#8C5530", 1.2)]),
-        group("LeftFoot", [ellipse(15, 7, [-11, 30]), fill("#E3A67C"), stroke("#8C5530", 1.2)]),
-        group("RightFoot", [ellipse(15, 7, [12, 30]), fill("#E3A67C"), stroke("#8C5530", 1.2)]),
+        // Leopard spots on top of tunic, legs & feet behind
+        group("Spots", [
+          ellipse(5.5, 4.5, [-10, -4]),
+          fill("#5A2C0E"),
+          ellipse(4.8, 3.8, [2, 2]),
+          fill("#5A2C0E"),
+          ellipse(5.2, 4.2, [-8, 10]),
+          fill("#5A2C0E"),
+          ellipse(4.2, 3.5, [11, 10]),
+          fill("#5A2C0E"),
+          ellipse(4, 3.5, [7, -4]),
+          fill("#5A2C0E"),
+        ]),
         // One-shoulder orange-ochre tunic
         group("Tunic", [
           path(
@@ -593,19 +598,11 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
           fill("#E07A2F"),
           stroke("#7C2D12", 1.5),
         ]),
-        // Leopard spots
-        group("Spots", [
-          ellipse(5.5, 4.5, [-10, -4]),
-          fill("#5A2C0E"),
-          ellipse(4.8, 3.8, [2, 2]),
-          fill("#5A2C0E"),
-          ellipse(5.2, 4.2, [-8, 10]),
-          fill("#5A2C0E"),
-          ellipse(4.2, 3.5, [11, 10]),
-          fill("#5A2C0E"),
-          ellipse(4, 3.5, [7, -4]),
-          fill("#5A2C0E"),
-        ]),
+        // Legs & feet
+        group("LeftLeg", [rect(10, 18, 4, [-10, 22]), fill("#E3A67C"), stroke("#8C5530", 1.2)]),
+        group("RightLeg", [rect(10, 18, 4, [10, 22]), fill("#E3A67C"), stroke("#8C5530", 1.2)]),
+        group("LeftFoot", [ellipse(15, 7, [-11, 30]), fill("#E3A67C"), stroke("#8C5530", 1.2)]),
+        group("RightFoot", [ellipse(15, 7, [12, 30]), fill("#E3A67C"), stroke("#8C5530", 1.2)]),
       ]
     ),
 
@@ -617,23 +614,23 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
         p: staticProp([144, 108, 0]),
       }),
       [
-        group("DocBase1", [rect(44, 12, 2, [0, 8]), fill("#E2E8F0"), stroke("#64748B", 1.2)]),
-        group(
-          "DocBase2",
-          [rect(44, 12, 2, [-2, 1]), fill("#F8FAFC"), stroke("#64748B", 1.2)],
-          shapeTransform([0, 0], [0, 0], [100, 100], -4)
-        ),
-        group(
-          "DocBase3",
-          [rect(42, 12, 2, [2, -6]), fill("#FFFFFF"), stroke("#64748B", 1.2)],
-          shapeTransform([0, 0], [0, 0], [100, 100], 3)
-        ),
         group("DocBaseLines", [
           rect(24, 2.2, 1, [0, -6]),
           fill("#0078D4", 75),
           rect(28, 2, 1, [-1, 1]),
           fill("#94A3B8", 80),
         ]),
+        group(
+          "DocBase3",
+          [rect(42, 12, 2, [2, -6]), fill("#FFFFFF"), stroke("#64748B", 1.2)],
+          shapeTransform([0, 0], [0, 0], [100, 100], 3)
+        ),
+        group(
+          "DocBase2",
+          [rect(44, 12, 2, [-2, 1]), fill("#F8FAFC"), stroke("#64748B", 1.2)],
+          shapeTransform([0, 0], [0, 0], [100, 100], -4)
+        ),
+        group("DocBase1", [rect(44, 12, 2, [0, 8]), fill("#E2E8F0"), stroke("#64748B", 1.2)]),
       ]
     ),
 
@@ -646,6 +643,27 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
         r: staticProp(11),
       }),
       [
+        group("Carvings", [
+          rect(18, 2.6, 1, [0, -14]),
+          fill("#475569", 75),
+          rect(22, 2.2, 1, [0, -6]),
+          fill("#475569", 65),
+          rect(16, 2.2, 1, [-3, 2]),
+          fill("#475569", 65),
+          rect(20, 2.2, 1, [0, 10]),
+          fill("#475569", 65),
+        ]),
+        group("TabletCrack", [
+          path(
+            [
+              [-18, -4],
+              [-10, -2],
+              [-7, 4],
+            ],
+            false
+          ),
+          stroke("#475569", 1.6),
+        ]),
         group("Slab", [
           path(
             [
@@ -660,27 +678,6 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
           ),
           fill("#94A3B8"),
           stroke("#475569", 1.8),
-        ]),
-        group("TabletCrack", [
-          path(
-            [
-              [-18, -4],
-              [-10, -2],
-              [-7, 4],
-            ],
-            false
-          ),
-          stroke("#475569", 1.4),
-        ]),
-        group("Carvings", [
-          rect(18, 2.6, 1, [0, -14]),
-          fill("#475569", 65),
-          rect(22, 2.2, 1, [0, -6]),
-          fill("#475569", 55),
-          rect(16, 2.2, 1, [-3, 2]),
-          fill("#475569", 55),
-          rect(20, 2.2, 1, [0, 10]),
-          fill("#475569", 55),
         ]),
       ]
     ),
