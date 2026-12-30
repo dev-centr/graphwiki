@@ -1,11 +1,12 @@
 /**
- * Self-hosted Lottie v5.12.2 animation: a cartoon caveman frantically
- * rummaging through a stack of wiki documents and a prehistoric stone tablet
- * with a magnifying glass while a comic "?" bobs overhead.
+ * Self-hosted Lottie v5.12.2 animation: a furious cartoon caveman angrily
+ * whacking a stack of wiki documents and a prehistoric stone tablet with a
+ * giant wooden club because he can't read.
  *
- * Pure vector primitives (no expressions, external images, or font layers) so
- * `lottie-web/build/player/lottie_light` renders it identically across browsers
- * on both light and dark surfaces.
+ * Strict alignment rules:
+ * - Every static shape group uses `p: [0, 0], a: [0, 0]` so features never drift.
+ * - Shape groups are ordered front-to-back (first item in front, last behind).
+ * - Pure vector primitives only (no expressions, fonts, or external assets).
  */
 
 const rgb = (hex: string): [number, number, number, number] => {
@@ -46,13 +47,7 @@ const shapeTransform = (
   nm: "Transform",
 });
 
-const layerKs = (opts: {
-  p?: any;
-  a?: any;
-  s?: any;
-  r?: any;
-  o?: any;
-}) => ({
+const layerKs = (opts: { p?: any; a?: any; s?: any; r?: any; o?: any }) => ({
   o: opts.o ?? staticProp(100),
   r: opts.r ?? staticProp(0),
   p: opts.p ?? staticProp([0, 0, 0]),
@@ -132,7 +127,7 @@ const makeLayer = (ind: number, nm: string, ks: any, shapes: any[]) => ({
   ao: 0,
   shapes,
   ip: 0,
-  op: 120,
+  op: 90,
   st: 0,
   bm: 0,
 });
@@ -161,7 +156,7 @@ const flyingDoc = (
           ...(startFrame > 0 ? [kf(startFrame, [startPos[0], startPos[1], 0], true)] : []),
           kf(midFrame, [apexPos[0], apexPos[1], 0], true),
           kf(endFrame, [endPos[0], endPos[1], 0], true),
-          ...(endFrame < 120 ? [kfEnd(120, [endPos[0], endPos[1], 0])] : []),
+          ...(endFrame < 90 ? [kfEnd(90, [endPos[0], endPos[1], 0])] : []),
         ],
       },
       r: {
@@ -170,7 +165,7 @@ const flyingDoc = (
           kf(0, [startRot]),
           ...(startFrame > 0 ? [kf(startFrame, [startRot])] : []),
           kf(endFrame, [endRot]),
-          ...(endFrame < 120 ? [kfEnd(120, [endRot])] : []),
+          ...(endFrame < 90 ? [kfEnd(90, [endRot])] : []),
         ],
       },
       o: {
@@ -178,23 +173,20 @@ const flyingDoc = (
         k: [
           kf(0, [0]),
           ...(startFrame > 0 ? [kf(startFrame, [0])] : []),
-          kf(startFrame + 6, [100]),
-          kf(endFrame - 10, [100]),
+          kf(startFrame + 3, [100]),
+          kf(endFrame - 6, [100]),
           kf(endFrame, [0]),
-          ...(endFrame < 120 ? [kfEnd(120, [0])] : []),
+          ...(endFrame < 90 ? [kfEnd(90, [0])] : []),
         ],
       },
     }),
     [
-      group("TitleBar", [rect(14, 3, 1.5, [0, -7.5]), fill(accentHex)]),
-      group("Line1", [rect(14, 1.8, 0.9, [0, -2]), fill("#94A3B8")]),
-      group("Line2", [rect(11, 1.8, 0.9, [-1.5, 2.5]), fill("#CBD5E1")]),
-      group("Line3", [rect(13, 1.8, 0.9, [-0.5, 7]), fill("#CBD5E1")]),
-      group("Paper", [
-        rect(22, 27, 2.5),
-        fill("#FFFFFF"),
-        stroke("#64748B", 1.3),
-      ]),
+      // Front-to-back: title bar & lines on top of crisp white sheet
+      group("TitleBar", [rect(13, 3, 1.2, [0, -7]), fill(accentHex)]),
+      group("Line1", [rect(13, 1.7, 0.8, [0, -2]), fill("#94A3B8")]),
+      group("Line2", [rect(10, 1.7, 0.8, [-1.5, 2.5]), fill("#CBD5E1")]),
+      group("Line3", [rect(12, 1.7, 0.8, [-0.5, 6.8]), fill("#CBD5E1")]),
+      group("Paper", [rect(20, 25, 2.5), fill("#FFFFFF"), stroke("#64748B", 1.3)]),
     ]
   );
 
@@ -202,159 +194,186 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
   v: "5.12.2",
   fr: 60,
   ip: 0,
-  op: 120,
+  op: 90,
   w: 220,
   h: 140,
-  nm: "caveman-searching-documents",
+  nm: "caveman-clubbing-documents",
   ddd: 0,
   assets: [],
   layers: [
-    // Layer 1: Comic Question Mark bobbing above caveman
+    // Layer 1: Comic Anger Cross-Vein pulsing above caveman's head
     makeLayer(
       1,
-      "QuestionMark",
+      "AngerMark",
       layerKs({
         p: {
           a: 1,
           k: [
-            kf(0, [96, 22, 0], true),
-            kf(30, [98, 16, 0], true),
-            kf(60, [95, 23, 0], true),
-            kf(90, [98, 15, 0], true),
-            kfEnd(120, [96, 22, 0]),
+            kf(0, [96, 26, 0], true),
+            kf(20, [93, 21, 0], true),
+            kf(28, [100, 25, 0], true),
+            kf(58, [94, 21, 0], true),
+            kf(68, [101, 25, 0], true),
+            kfEnd(90, [96, 26, 0]),
+          ],
+        },
+        s: {
+          a: 1,
+          k: [
+            kf(0, [85, 85, 100]),
+            kf(20, [118, 118, 100]),
+            kf(28, [128, 128, 100]),
+            kf(42, [82, 82, 100]),
+            kf(58, [115, 115, 100]),
+            kf(68, [130, 130, 100]),
+            kfEnd(90, [85, 85, 100]),
           ],
         },
         r: {
           a: 1,
-          k: [kf(0, [6]), kf(30, [-10]), kf(60, [8]), kf(90, [-8]), kfEnd(120, [6])],
-        },
-        o: {
-          a: 1,
-          k: [kf(0, [95]), kf(30, [100]), kf(55, [65]), kf(85, [100]), kfEnd(120, [95])],
+          k: [kf(0, [-8]), kf(28, [10]), kf(58, [-10]), kf(68, [12]), kfEnd(90, [-8])],
         },
       }),
       [
-        group("QCurve", [
-          path(
-            [
-              [-4.5, -5.5],
-              [0, -10],
-              [5, -5.5],
-              [0.5, -0.5],
-              [0, 3],
-            ],
-            false,
-            [
-              [0, 0],
-              [-3, 0],
-              [0, -3],
-              [2.8, -1.5],
-              [0, -1.5],
-            ],
-            [
-              [0, -3],
-              [3, 0],
-              [0, 2.5],
-              [-1, 1],
-              [0, 0],
-            ]
-          ),
-          stroke("#0078D4", 3),
-        ]),
-        group("QDot", [ellipse(3.6, 3.6, [0, 8.5]), fill("#0078D4")]),
+        // Classic anime/comic anger mark (4 outward curved corners)
+        group("Vein1", [path([[-2, -8], [-2, -2], [-8, -2]]), stroke("#EF4444", 2.6)]),
+        group("Vein2", [path([[2, -8], [2, -2], [8, -2]]), stroke("#EF4444", 2.6)]),
+        group("Vein3", [path([[-8, 2], [-2, 2], [-2, 8]]), stroke("#EF4444", 2.6)]),
+        group("Vein4", [path([[8, 2], [2, 2], [2, 8]]), stroke("#EF4444", 2.6)]),
       ]
     ),
 
-    // Layer 2: Tiny sparkle glint near question mark
+    // Layer 2: Spiky Comic Impact Burst right where the club smashes the documents
     makeLayer(
       2,
-      "Sparkle",
+      "ImpactBurst",
       layerKs({
-        p: staticProp([114, 18, 0]),
+        p: staticProp([144, 92, 0]),
         s: {
           a: 1,
-          k: [kf(0, [30, 30, 100]), kf(30, [110, 110, 100]), kf(60, [40, 40, 100]), kf(90, [105, 105, 100]), kfEnd(120, [30, 30, 100])],
+          k: [
+            kf(0, [0, 0, 100]),
+            kf(26, [0, 0, 100]),
+            kf(29, [118, 118, 100]),
+            kf(36, [145, 145, 100]),
+            kf(38, [0, 0, 100]),
+            kf(66, [0, 0, 100]),
+            kf(69, [125, 125, 100]),
+            kf(76, [150, 150, 100]),
+            kfEnd(90, [0, 0, 100]),
+          ],
         },
         o: {
           a: 1,
-          k: [kf(0, [40]), kf(30, [100]), kf(60, [45]), kf(90, [95]), kfEnd(120, [40])],
+          k: [
+            kf(0, [0]),
+            kf(26, [0]),
+            kf(28, [100]),
+            kf(36, [0]),
+            kf(66, [0]),
+            kf(68, [100]),
+            kf(76, [0]),
+            kfEnd(90, [0]),
+          ],
         },
       }),
       [
-        group("Star", [
+        group("InnerStar", [
           path(
             [
-              [0, -5],
-              [1.4, -1.4],
-              [5, 0],
-              [1.4, 1.4],
-              [0, 5],
-              [-1.4, 1.4],
-              [-5, 0],
-              [-1.4, -1.4],
+              [0, -13], [4, -5], [13, -6], [6, 1], [11, 10],
+              [2, 6], [-4, 13], [-5, 4], [-14, 2], [-6, -4], [-10, -11], [-2, -6],
             ],
             true
           ),
-          fill("#FFB900"),
+          fill("#FEF08A"),
+        ]),
+        group("OuterStar", [
+          path(
+            [
+              [0, -21], [6, -7], [21, -10], [9, 1], [18, 15],
+              [3, 9], [-6, 21], [-8, 7], [-22, 3], [-10, -6], [-16, -18], [-3, -10],
+            ],
+            true
+          ),
+          fill("#F97316"),
+          stroke("#B45309", 1.2),
         ]),
       ]
     ),
 
-    // Layer 3-5: Staggered flying documents tossed out of the pile
-    flyingDoc(3, "FlyingDoc1", 0, 24, 52, [142, 92], [116, 36], [192, 18], -10, 44, "#0078D4"),
-    flyingDoc(4, "FlyingDoc2", 32, 62, 94, [146, 94], [176, 32], [122, 14], 8, -38, "#10B981"),
-    flyingDoc(5, "FlyingDoc3", 68, 92, 118, [144, 92], [196, 48], [156, 16], -4, 34, "#F59E0B"),
+    // Layer 3-5: Flying wiki pages blasted upward by each club whack
+    flyingDoc(3, "FlyingDoc1", 27, 42, 62, [142, 92], [118, 30], [188, 16], -8, 62, "#0078D4"),
+    flyingDoc(4, "FlyingDoc2", 29, 48, 70, [148, 94], [184, 34], [210, 58], 10, 118, "#10B981"),
+    flyingDoc(5, "FlyingDoc3", 67, 78, 90, [145, 92], [166, 26], [198, 14], -6, -54, "#F59E0B"),
 
-    // Layer 6: Sweeping Magnifying Glass + Caveman Right Hand
+    // Layer 6: Swinging Right Arm + Giant Knobby Wooden Club pivoted at shoulder (82, 82)
     makeLayer(
       6,
-      "MagnifyingGlass",
+      "ClubArm",
       layerKs({
-        p: {
-          a: 1,
-          k: [
-            kf(0, [118, 76, 0], true),
-            kf(30, [148, 86, 0], true),
-            kf(60, [168, 72, 0], true),
-            kf(90, [132, 66, 0], true),
-            kfEnd(120, [118, 76, 0]),
-          ],
-        },
+        p: staticProp([82, 82, 0]),
+        a: staticProp([0, 0, 0]),
         r: {
           a: 1,
-          k: [kf(0, [-14]), kf(30, [8]), kf(60, [18]), kf(90, [-8]), kfEnd(120, [-14])],
+          k: [
+            kf(0, [-108]),
+            kf(20, [-134]), // angry wind-up #1
+            kf(28, [12]),   // WHACK #1 straight onto document pile!
+            kf(36, [-28]),  // comic rebound
+            kf(58, [-130]), // angry wind-up #2
+            kf(68, [14]),   // WHACK #2!
+            kf(76, [-34]),  // rebound
+            kfEnd(90, [-108]),
+          ],
         },
       }),
       [
-        // Rim & glint on top of translucent lens, handle & hand behind
-        group("InnerRim", [ellipse(25, 25), stroke("#60A5FA", 1.2, 80)]),
-        group("Rim", [ellipse(28, 28), stroke("#1E40AF", 4)]),
-        group("Glint", [
-          path(
-            [
-              [-7, -5],
-              [-4, -8],
-              [0, -9],
-            ],
-            false
-          ),
-          stroke("#FFFFFF", 2.4, 88),
-        ]),
-        group("Lens", [ellipse(26, 26), fill("#7DD3FC", 40)]),
-        group("GripHand", [
-          ellipse(12, 10, [-15, 16]),
+        // Front-to-back: Fist & thumb gripping handle -> Wood grain/knots -> Club -> Arm
+        group("GripKnuckles", [
+          ellipse(12, 10.5, [25, 0]),
           fill("#F0BE96"),
           stroke("#8C5530", 1.3),
         ]),
-        group(
-          "Handle",
-          [rect(6, 22, 3), fill("#7C4A22"), stroke("#452710", 1.4)],
-          shapeTransform([-14, 15], [0, 0], [100, 100], 42)
-        ),
+        group("ClubKnots", [
+          ellipse(5, 3.8, [56, -5]),
+          fill("#5A3214"),
+          ellipse(4, 3.2, [65, 3]),
+          fill("#5A3214"),
+          ellipse(3.6, 2.8, [48, 4]),
+          fill("#5A3214"),
+        ]),
+        group("ClubWood", [
+          path(
+            [
+              [17, -3.5],
+              [34, -4.5],
+              [52, -10.5],
+              [67, -12.5],
+              [74, -5],
+              [75, 4],
+              [67, 12],
+              [50, 9.5],
+              [34, 4.5],
+              [17, 3.5],
+            ],
+            true,
+            undefined,
+            undefined,
+            "ClubSilhouette"
+          ),
+          fill("#7C4A22"),
+          stroke("#452710", 1.8),
+        ]),
+        group("Arm", [
+          rect(28, 9.5, 4.7, [12, 0]),
+          fill("#E8B38B"),
+          stroke("#8C5530", 1.3),
+        ]),
       ]
     ),
 
-    // Layer 7: Caveman Head (bobbing & scanning)
+    // Layer 7: Caveman Head (every child group uses a:[0,0], p:[0,0] so face aligns 100%)
     makeLayer(
       7,
       "CavemanHead",
@@ -363,138 +382,116 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
           a: 1,
           k: [
             kf(0, [68, 56, 0], true),
-            kf(30, [71, 53, 0], true),
-            kf(60, [69, 57, 0], true),
-            kf(90, [72, 53, 0], true),
-            kfEnd(120, [68, 56, 0]),
+            kf(20, [62, 54, 0], true),  // lean back on wind-up
+            kf(28, [74, 59, 0], true),  // lunge forward on WHACK!
+            kf(36, [70, 57, 0], true),
+            kf(58, [63, 54, 0], true),  // lean back #2
+            kf(68, [75, 59, 0], true),  // lunge forward #2
+            kf(76, [70, 57, 0], true),
+            kfEnd(90, [68, 56, 0]),
           ],
         },
         r: {
           a: 1,
-          k: [kf(0, [-4]), kf(30, [6]), kf(60, [-2]), kf(90, [7]), kfEnd(120, [-4])],
+          k: [
+            kf(0, [-4]),
+            kf(20, [-11]),
+            kf(28, [10]),
+            kf(36, [3]),
+            kf(58, [-10]),
+            kf(68, [11]),
+            kf(76, [2]),
+            kfEnd(90, [-4]),
+          ],
         },
       }),
       [
-        // Lottie renders shape group items top-to-bottom (first item in front, last behind)
-        // Top hair fringe tuft
+        // 1. Hair fringe tufts cleanly at the top of the forehead (above eyebrows)
         group("HairFringe", [
-          ellipse(24, 10, [-2, -16]),
+          ellipse(24, 9.5, [-2, -16]),
           fill("#4A2E1B"),
-          ellipse(12, 8, [10, -15]),
+          ellipse(12, 7.5, [10, -15]),
           fill("#4A2E1B"),
         ]),
-        // Thick furrowed animated unibrow
-        group(
-          "Unibrow",
-          [
-            path(
-              [
-                [-5, -11.5],
-                [6.5, -9.2],
-                [17.5, -11.8],
-              ],
-              false
-            ),
-            stroke("#3B1F11", 4.2),
-          ],
-          {
-            ty: "tr",
-            p: {
-              a: 1,
-              k: [
-                kf(0, [0, 0], false),
-                kf(30, [0, -1.6], false),
-                kf(60, [0, 0.8], false),
-                kf(90, [0, -1.8], false),
-                kfEnd(120, [0, 0]),
-              ],
-            },
-            a: staticProp([6, -10]),
-            s: staticProp([100, 100]),
-            r: {
-              a: 1,
-              k: [kf(0, [-3]), kf(30, [5]), kf(60, [-4]), kf(90, [6]), kfEnd(120, [-3])],
-            },
-            o: staticProp(100),
-            sk: staticProp(0),
-            sa: staticProp(0),
-            nm: "Transform",
-          }
-        ),
-        // Darting pupils tracking documents
-        group(
-          "Pupils",
-          [
-            ellipse(1.5, 1.5, [4.3, -4.1]),
-            fill("#FFFFFF"),
-            ellipse(1.4, 1.4, [13.8, -4.1]),
-            fill("#FFFFFF"),
-            ellipse(4.2, 4.2, [3.5, -3.2]),
-            fill("#0F172A"),
-            ellipse(4.0, 4.0, [13, -3.2]),
-            fill("#0F172A"),
-          ],
-          {
-            ty: "tr",
-            p: {
-              a: 1,
-              k: [
-                kf(0, [-1, 0], false),
-                kf(30, [2, 1.2], false),
-                kf(60, [2.2, -0.5], false),
-                kf(90, [-0.5, -1], false),
-                kfEnd(120, [-1, 0]),
-              ],
-            },
-            a: staticProp([0, 0]),
-            s: staticProp([100, 100]),
-            r: staticProp(0),
-            o: staticProp(100),
-            sk: staticProp(0),
-            sa: staticProp(0),
-            nm: "Transform",
-          }
-        ),
-        // White eyes
+        // 2. Angry V-shaped furrowed eyebrows (strictly centered above eyes, a:[0,0], p:[0,0])
+        group("AngryBrows", [
+          path([[-2.5, -10.5], [5.8, -7.2]]),
+          stroke("#3B1F11", 3.1),
+          path([[16.5, -10.5], [9.2, -7.2]]),
+          stroke("#3B1F11", 3.1),
+        ]),
+        // 3. Focused glaring pupils + white catchlights (on top of eye whites)
+        group("Pupils", [
+          ellipse(1.5, 1.5, [5.6, -3.4]),
+          fill("#FFFFFF"),
+          ellipse(1.4, 1.4, [14.6, -3.4]),
+          fill("#FFFFFF"),
+          ellipse(4.1, 4.1, [4.8, -2.5]),
+          fill("#0F172A"),
+          ellipse(3.9, 3.9, [13.8, -2.5]),
+          fill("#0F172A"),
+        ]),
+        // 4. White cartoon eyes
         group("EyesWhite", [
-          ellipse(10, 10.5, [2, -3.5]),
+          ellipse(9.5, 9.5, [3, -2.5]),
           fill("#FFFFFF"),
           stroke("#3B1F11", 1.2),
-          ellipse(9.5, 10, [11.5, -3.5]),
+          ellipse(9, 9, [12.2, -2.5]),
           fill("#FFFFFF"),
           stroke("#3B1F11", 1.2),
         ]),
-        // Round cartoon nose
-        group("Nose", [ellipse(9, 7.5, [11, 3]), fill("#E3A67C"), stroke("#8C5530", 1.1)]),
-        // Open curious mouth
-        group("Mouth", [ellipse(9, 7, [7, 12]), fill("#3B1F11")]),
-        // Bushy beard around chin
+        // 5. Round nose
+        group("Nose", [
+          ellipse(8.5, 7, [10.5, 3]),
+          fill("#E3A67C"),
+          stroke("#8C5530", 1.1),
+        ]),
+        // 6. Crisp white top teeth inside yelling mouth
+        group("Teeth", [
+          rect(7.2, 2.4, 0.8, [7.6, 8.2]),
+          fill("#FFFFFF"),
+        ]),
+        // 7. Open yelling angry mouth
+        group("Mouth", [
+          ellipse(10.5, 7.6, [7.6, 10.6]),
+          fill("#7F1D1D"),
+          stroke("#3B1F11", 1.1),
+        ]),
+        // 8. Bushy beard framing chin & behind mouth
         group("Beard", [
-          ellipse(34, 17, [4, 14]),
+          ellipse(32, 16, [4, 13.5]),
           fill("#4A2E1B"),
-          ellipse(14, 12, [-8, 12]),
+          ellipse(13, 11, [-7.5, 11.5]),
           fill("#4A2E1B"),
-          ellipse(14, 12, [15, 11]),
+          ellipse(13, 11, [14.5, 10.5]),
           fill("#4A2E1B"),
         ]),
-        // Face ellipse
-        group("Face", [ellipse(34, 32, [3, 2]), fill("#F0BE96"), stroke("#8C5530", 1.3)]),
-        // Left ear
-        group("Ear", [ellipse(9, 11, [-17, 1]), fill("#E5AE84"), stroke("#8C5530", 1.2)]),
-        // Shaggy hair silhouette behind head
+        // 9. Warm peach face
+        group("Face", [
+          ellipse(32, 30, [3, 1]),
+          fill("#F0BE96"),
+          stroke("#8C5530", 1.3),
+        ]),
+        // 10. Left ear
+        group("Ear", [
+          ellipse(8.5, 10.5, [-14.5, 1]),
+          fill("#E5AE84"),
+          stroke("#8C5530", 1.2),
+        ]),
+        // 11. Shaggy hair cloud behind head
         group("BackHair", [
-          ellipse(46, 40, [-2, -6]),
+          ellipse(44, 38, [-2, -6]),
           fill("#4A2E1B"),
-          ellipse(18, 16, [-19, 1]),
+          ellipse(17, 15, [-18, 1]),
           fill("#4A2E1B"),
-          ellipse(17, 15, [15, -13]),
+          ellipse(16, 14, [14, -12.5]),
           fill("#4A2E1B"),
-          ellipse(16, 15, [-14, -18]),
+          ellipse(15, 14, [-13, -17.5]),
           fill("#4A2E1B"),
-          ellipse(18, 13, [4, -22]),
+          ellipse(17, 12.5, [4, -21]),
           fill("#4A2E1B"),
         ]),
-        // Bone hairpin sticking out left-top of hair
+        // 12. White bone hairpin sticking out top-left of hair
         group(
           "BoneHairpin",
           [
@@ -508,48 +505,37 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
             fill("#F8FAFC"),
             stroke("#64748B", 1.2),
           ],
-          shapeTransform([-18, -19], [0, 0], [100, 100], 32)
+          shapeTransform([-18, -18], [0, 0], [100, 100], 32)
         ),
       ]
     ),
 
-    // Layer 8: Rummaging Arm reaching into the paper stack
+    // Layer 8: Left clenched balance arm pumping opposite the club swing
     makeLayer(
       8,
-      "DiggingArm",
+      "BalanceArm",
       layerKs({
-        p: {
-          a: 1,
-          k: [
-            kf(0, [86, 86, 0], true),
-            kf(20, [92, 92, 0], true),
-            kf(40, [88, 82, 0], true),
-            kf(60, [94, 93, 0], true),
-            kf(80, [88, 83, 0], true),
-            kf(100, [93, 91, 0], true),
-            kfEnd(120, [86, 86, 0]),
-          ],
-        },
+        p: staticProp([54, 88, 0]),
+        a: staticProp([0, 0, 0]),
         r: {
           a: 1,
           k: [
-            kf(0, [14]),
-            kf(20, [34]),
-            kf(40, [6]),
-            kf(60, [32]),
-            kf(80, [8]),
-            kf(100, [28]),
-            kfEnd(120, [14]),
+            kf(0, [135]),
+            kf(20, [110]),
+            kf(28, [168]),
+            kf(58, [112]),
+            kf(68, [166]),
+            kfEnd(90, [135]),
           ],
         },
       }),
       [
-        group("Arm", [rect(34, 9.5, 4.7, [14, 0]), fill("#E8B38B"), stroke("#8C5530", 1.2)]),
-        group("Hand", [ellipse(11, 9, [31, 0]), fill("#F0BE96"), stroke("#8C5530", 1.2)]),
+        group("Fist", [ellipse(10.5, 9, [22, 0]), fill("#F0BE96"), stroke("#8C5530", 1.2)]),
+        group("Arm", [rect(24, 9, 4.5, [10, 0]), fill("#E3A67C"), stroke("#8C5530", 1.2)]),
       ]
     ),
 
-    // Layer 9: Caveman Body & Spotted Tunic
+    // Layer 9: Caveman Torso, Spotted Orange Tunic & Feet
     makeLayer(
       9,
       "CavemanBody",
@@ -558,10 +544,23 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
           a: 1,
           k: [
             kf(0, [68, 98, 0], true),
-            kf(30, [69, 97, 0], true),
-            kf(60, [68, 98.5, 0], true),
-            kf(90, [69, 97, 0], true),
-            kfEnd(120, [68, 98, 0]),
+            kf(20, [65, 98, 0], true),
+            kf(28, [72, 99, 0], true),
+            kf(58, [66, 98, 0], true),
+            kf(68, [72, 99, 0], true),
+            kfEnd(90, [68, 98, 0]),
+          ],
+        },
+        r: {
+          a: 1,
+          k: [
+            kf(0, [-2]),
+            kf(20, [-7]),
+            kf(28, [8]),
+            kf(36, [2]),
+            kf(58, [-6]),
+            kf(68, [9]),
+            kfEnd(90, [-2]),
           ],
         },
       }),
@@ -579,7 +578,6 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
           ellipse(4, 3.5, [7, -4]),
           fill("#5A2C0E"),
         ]),
-        // One-shoulder orange-ochre tunic
         group("Tunic", [
           path(
             [
@@ -598,7 +596,6 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
           fill("#E07A2F"),
           stroke("#7C2D12", 1.5),
         ]),
-        // Legs & feet
         group("LeftLeg", [rect(10, 18, 4, [-10, 22]), fill("#E3A67C"), stroke("#8C5530", 1.2)]),
         group("RightLeg", [rect(10, 18, 4, [10, 22]), fill("#E3A67C"), stroke("#8C5530", 1.2)]),
         group("LeftFoot", [ellipse(15, 7, [-11, 30]), fill("#E3A67C"), stroke("#8C5530", 1.2)]),
@@ -606,19 +603,34 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
       ]
     ),
 
-    // Layer 10: Foreground Document Stack
+    // Layer 10: Squashing Document Stack
     makeLayer(
       10,
       "DocumentStack",
       layerKs({
-        p: staticProp([144, 108, 0]),
+        p: staticProp([146, 114, 0]),
+        a: staticProp([0, 8, 0]),
+        s: {
+          a: 1,
+          k: [
+            kf(0, [100, 100, 100]),
+            kf(26, [100, 100, 100]),
+            kf(29, [114, 78, 100]),  // SQUASH!
+            kf(36, [97, 105, 100]),
+            kf(42, [100, 100, 100]),
+            kf(66, [100, 100, 100]),
+            kf(69, [116, 76, 100]),  // SQUASH #2!
+            kf(76, [97, 104, 100]),
+            kfEnd(90, [100, 100, 100]),
+          ],
+        },
       }),
       [
         group("DocBaseLines", [
           rect(24, 2.2, 1, [0, -6]),
-          fill("#0078D4", 75),
+          fill("#0078D4", 80),
           rect(28, 2, 1, [-1, 1]),
-          fill("#94A3B8", 80),
+          fill("#94A3B8", 85),
         ]),
         group(
           "DocBase3",
@@ -634,13 +646,27 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
       ]
     ),
 
-    // Layer 11: Prehistoric Stone Tablet leaning right
+    // Layer 11: Cracked Prehistoric Stone Tablet jolting on each whack
     makeLayer(
       11,
       "StoneTablet",
       layerKs({
-        p: staticProp([178, 94, 0]),
-        r: staticProp(11),
+        p: staticProp([182, 96, 0]),
+        a: staticProp([0, 0, 0]),
+        r: {
+          a: 1,
+          k: [
+            kf(0, [11]),
+            kf(27, [11]),
+            kf(30, [19]),
+            kf(38, [10]),
+            kf(44, [11]),
+            kf(67, [11]),
+            kf(70, [20]),
+            kf(78, [10]),
+            kfEnd(90, [11]),
+          ],
+        },
       }),
       [
         group("Carvings", [
@@ -654,42 +680,23 @@ export const CAVEMAN_SEARCH_LOTTIE: Record<string, unknown> = {
           fill("#475569", 65),
         ]),
         group("TabletCrack", [
-          path(
-            [
-              [-18, -4],
-              [-10, -2],
-              [-7, 4],
-            ],
-            false
-          ),
+          path([[-18, -4], [-10, -2], [-7, 4]]),
           stroke("#475569", 1.6),
         ]),
         group("Slab", [
-          path(
-            [
-              [-18, -26],
-              [12, -28],
-              [19, -20],
-              [18, 26],
-              [-19, 26],
-              [-17, -4],
-            ],
-            true
-          ),
+          path([[-18, -26], [12, -28], [19, -20], [18, 26], [-19, 26], [-17, -4]], true),
           fill("#94A3B8"),
           stroke("#475569", 1.8),
         ]),
       ]
     ),
 
-    // Layer 12: Subtle Ground Shadow
+    // Layer 12: Ground Shadow
     makeLayer(
       12,
       "GroundShadow",
-      layerKs({
-        p: staticProp([118, 128, 0]),
-      }),
-      [group("Shadow", [ellipse(158, 13), fill("#0F172A", 16)])]
+      layerKs({ p: staticProp([120, 128, 0]) }),
+      [group("Shadow", [ellipse(162, 13), fill("#0F172A", 16)])]
     ),
   ],
 };

@@ -91,7 +91,7 @@ export default function HomePage(props: { initialOverview?: any }) {
       setAotdWiped(true);
       return;
     }
-    window.setTimeout(() => setAotdWiped(true), 1450);
+    window.setTimeout(() => setAotdWiped(true), 1650);
   };
 
   const loadOverview = async () => {

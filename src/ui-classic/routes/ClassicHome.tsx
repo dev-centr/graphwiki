@@ -85,7 +85,7 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
       setAotdWiped(true);
       return;
     }
-    window.setTimeout(() => setAotdWiped(true), 1450);
+    window.setTimeout(() => setAotdWiped(true), 1650);
   };
 
   onSettled(() => {

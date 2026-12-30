@@ -113,7 +113,7 @@ export function AotdRevealCurtain(props: AotdRevealCurtainProps) {
               : undefined
           }
         >
-          {props.subtitle ?? "Digging through the archives…"}
+          {props.subtitle ?? "Bonking the archives until an article falls out…"}
         </p>
       </div>
     </div>
