@@ -4,7 +4,7 @@ import { createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { QuadBeamCard, Skeleton } from "../../ui-modern/components/ui/card.tsx";
 import { ArrowRightIcon, FeaturedStarIcon, FocusIcon, GlobeIcon, SearchIcon } from "../../ui-modern/components/ui/icons.tsx";
 import { useSiteConfig } from "../../ui-modern/lib/site-config-context.tsx";
-import { AotdRevealCurtain } from "../../ui-shared/AotdRevealCurtain.tsx";
+import { AotdRevealCurtain, type AotdRevealCurtainProps } from "../../ui-shared/AotdRevealCurtain.tsx";
 import { useClassicPage } from "../lib/classic-page-context.tsx";
 
 function TopicMapBackdrop() {
@@ -62,7 +62,10 @@ function formatFeaturedDate(isoDate?: string | null): string {
   return `${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
 }
 
-export default function ClassicHomePage(props: { initialOverview?: any }) {
+export default function ClassicHomePage(props: {
+  initialOverview?: any;
+  aotdCurtain?: Pick<AotdRevealCurtainProps, "lottieData" | "headline" | "subtitle" | "layout">;
+}) {
   const navigate = useNavigate();
   const { config } = useSiteConfig();
   const { setToc, setCurrentSlug, setRightRailExtra } = useClassicPage();
@@ -85,7 +88,7 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
       setAotdWiped(true);
       return;
     }
-    window.setTimeout(() => setAotdWiped(true), 1650);
+    window.setTimeout(() => setAotdWiped(true), 1850);
   };
 
   onSettled(() => {
@@ -315,7 +318,7 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
                 )}
               </Show>
 
-              <AotdRevealCurtain wiped={aotdWiped()} classic />
+              <AotdRevealCurtain wiped={aotdWiped()} classic {...props.aotdCurtain} />
             </div>
 
             <div class="mw-aotd-footer">

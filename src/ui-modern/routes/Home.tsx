@@ -13,7 +13,7 @@ import { Button } from "../components/ui/button.tsx";
 import { Card, QuadBeamCard, Skeleton } from "../components/ui/card.tsx";
 import { ArrowRightIcon, FeaturedStarIcon, FocusIcon, GlobeIcon, SearchIcon } from "../components/ui/icons.tsx";
 import { useSiteConfig } from "../lib/site-config-context.tsx";
-import { AotdRevealCurtain } from "../../ui-shared/AotdRevealCurtain.tsx";
+import { AotdRevealCurtain, type AotdRevealCurtainProps } from "../../ui-shared/AotdRevealCurtain.tsx";
 
 function TopicMapBackdrop() {
   return (
@@ -70,7 +70,10 @@ function formatFeaturedDate(isoDate?: string | null): string {
   return `${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
 }
 
-export default function HomePage(props: { initialOverview?: any }) {
+export default function HomePage(props: {
+  initialOverview?: any;
+  aotdCurtain?: Pick<AotdRevealCurtainProps, "lottieData" | "headline" | "subtitle" | "layout">;
+}) {
   const navigate = useNavigate();
   const { config } = useSiteConfig();
   const [query, setQuery] = createSignal("");
@@ -91,7 +94,7 @@ export default function HomePage(props: { initialOverview?: any }) {
       setAotdWiped(true);
       return;
     }
-    window.setTimeout(() => setAotdWiped(true), 1650);
+    window.setTimeout(() => setAotdWiped(true), 1850);
   };
 
   const loadOverview = async () => {
@@ -262,8 +265,8 @@ export default function HomePage(props: { initialOverview?: any }) {
                 )}
               </Show>
 
-              {/* Playful caveman-searching-documents Lottie reveal curtain */}
-              <AotdRevealCurtain wiped={aotdWiped()} />
+              {/* Playful Lottie reveal curtain (caveman by default; overrideable per wiki instance) */}
+              <AotdRevealCurtain wiped={aotdWiped()} {...props.aotdCurtain} />
             </div>
 
             {/* Bottom card footer bar: Featured date + Read article button */}

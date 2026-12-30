@@ -9,7 +9,7 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-[var(--accent-primary-fill)] text-[var(--accent-on-primary)] hover:bg-[var(--accent-primary-fill-hover)] shadow-soft-sm",
+        default: "gw-btn-primary bg-[var(--accent-primary-fill)] text-[var(--accent-on-primary)] hover:bg-[var(--accent-primary-fill-hover)] shadow-soft-sm",
         secondary: "bg-[var(--surface-muted)] text-[var(--ink-primary)] border border-[var(--border-subtle)] hover:bg-[var(--surface-subtle)]",
         outline: "border border-[var(--border-strong)] bg-transparent text-[var(--ink-primary)] hover:bg-[var(--surface-muted)]",
         ghost: "bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]",
@@ -39,13 +39,29 @@ export interface ButtonProps
 }
 
 export function Button(props: ButtonProps) {
-  const rest = omit(props, "class", "variant", "size", "type", "disabled");
+  const rest = omit(props, "class", "variant", "size", "type", "disabled", "children");
+  const isPrimary = () => (props.variant ?? "default") === "default";
   return (
     <ButtonPrimitive.Root
       type={typeof props.type === "string" ? props.type : "button"}
       disabled={Boolean(props.disabled)}
       class={cn(buttonVariants({ variant: props.variant, size: props.size }), props.class)}
       {...rest}
-    />
+    >
+      {isPrimary() ? (
+        <>
+          <span class="gw-btn-ripples" aria-hidden="true">
+            <span class="gw-btn-drop gw-btn-drop-1" />
+            <span class="gw-btn-drop gw-btn-drop-2" />
+            <span class="gw-btn-drop gw-btn-drop-3" />
+          </span>
+          <span class="relative z-10 inline-flex items-center justify-center gap-2">
+            {props.children}
+          </span>
+        </>
+      ) : (
+        props.children
+      )}
+    </ButtonPrimitive.Root>
   );
 }

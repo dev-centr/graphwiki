@@ -7,6 +7,7 @@ import {
   AppShell,
   ArticlePage,
   AuthProvider,
+  BLUE_WHALE_BREACH_LOTTIE,
   ExplorePage,
   FederationPage,
   HomePage,
@@ -51,12 +52,22 @@ function useIsClassic() {
   return () => config().uiSkin === "classic";
 }
 
+const DEMO_AOTD_CURTAIN = {
+  lottieData: BLUE_WHALE_BREACH_LOTTIE,
+  layout: "full" as const,
+  headline: "Oh, what will it be today?",
+  subtitle: "Surfacing today's deep-sea feature…",
+};
+
 function HomeSwitch() {
   const isClassic = useIsClassic();
   const ssrOverview = createMemo(() => loadOverviewServer());
   return (
-    <Show when={isClassic()} fallback={<HomePage initialOverview={ssrOverview()} />}>
-      <ClassicHomePage initialOverview={ssrOverview()} />
+    <Show
+      when={isClassic()}
+      fallback={<HomePage initialOverview={ssrOverview()} aotdCurtain={DEMO_AOTD_CURTAIN} />}
+    >
+      <ClassicHomePage initialOverview={ssrOverview()} aotdCurtain={DEMO_AOTD_CURTAIN} />
     </Show>
   );
 }

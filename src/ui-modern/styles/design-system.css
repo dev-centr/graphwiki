@@ -66,6 +66,11 @@
   --hero-search-base: #004b87;
   --hero-search-base-hover: #003e70;
 
+  /* --- Primary button water-drop ripple borders (white on light mode) --- */
+  --gw-btn-ripple-border: rgba(255, 255, 255, 0.56);
+  --gw-btn-ripple-glow: rgba(255, 255, 255, 0.3);
+  --gw-btn-ripple-blend: screen;
+
   /* --- GraphWiki pentagon brand mark plate (Light — slightly lighter cool slate) --- */
   --gw-mark-bg-top: #3e4b5e;
   --gw-mark-bg-bottom: #2a3444;
@@ -164,6 +169,11 @@
   /* --- Hero search button Windows-blue base --- */
   --hero-search-base: #004578;
   --hero-search-base-hover: #005494;
+
+  /* --- Primary button water-drop ripple borders (dark on dark mode) --- */
+  --gw-btn-ripple-border: rgba(2, 10, 22, 0.72);
+  --gw-btn-ripple-glow: rgba(0, 6, 16, 0.42);
+  --gw-btn-ripple-blend: multiply;
 
   --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -14px rgba(0, 0, 0, 0.55);
   --shadow-dialog: 0 24px 72px -16px rgba(0, 0, 0, 0.72);

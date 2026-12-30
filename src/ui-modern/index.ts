@@ -18,4 +18,6 @@ export { BackupAdminWorkbench } from "./components/BackupAdminWorkbench.tsx";
 export { default as PipelinePage } from "./routes/Pipeline.tsx";
 export { PipelineWorkbench } from "./components/PipelineWorkbench.tsx";
 export { AotdRevealCurtain } from "../ui-shared/AotdRevealCurtain.tsx";
+export type { AotdRevealCurtainProps } from "../ui-shared/AotdRevealCurtain.tsx";
 export { CAVEMAN_SEARCH_LOTTIE } from "../ui-shared/caveman-search.lottie.ts";
+export { BLUE_WHALE_BREACH_LOTTIE } from "../ui-shared/blue-whale-breach.lottie.ts";

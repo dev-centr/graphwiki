@@ -91,6 +91,7 @@
     "./ui-classic/styles.css": "./src/ui-classic/styles/vector2022.css",
     "./aotd-curtain": "./src/ui-shared/AotdRevealCurtain.tsx",
     "./caveman-lottie": "./src/ui-shared/caveman-search.lottie.ts",
+    "./blue-whale-lottie": "./src/ui-shared/blue-whale-breach.lottie.ts",
     "./styles.css": "./src/ui-modern/styles/app.css"
   },
   "files": [
