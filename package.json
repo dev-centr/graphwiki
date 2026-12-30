@@ -51,7 +51,6 @@
     "@fontsource-variable/plus-jakarta-sans": "^5.2.8",
     "@fontsource/ibm-plex-mono": "^5.2.7",
     "@fontsource/ibm-plex-sans": "^5.2.7",
-    "@hci-nerdz/cult-ui-solid": "github:HCI-Nerdz/cult-ui-solid",
     "@kobalte/core": "^2.1.2",
     "@solidjs/meta": "^2.0.0",
     "@solidjs/router": "^2.0.1",
@@ -61,8 +60,17 @@
     "solid-js": "^2.0.6",
     "tailwind-merge": "^3.5.0"
   },
+  "peerDependencies": {
+    "@hci-nerdz/cult-ui-solid": "*"
+  },
+  "peerDependenciesMeta": {
+    "@hci-nerdz/cult-ui-solid": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@babel/core": "^7.29.0",
+    "@hci-nerdz/cult-ui-solid": "github:HCI-Nerdz/cult-ui-solid",
     "@solidjs/babel-plugin": "^2.0.0",
     "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.3.5",
