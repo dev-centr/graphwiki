@@ -6,7 +6,12 @@ export interface ThemeCompareSliderProps {
   alt: string;
   lightLabel?: string;
   darkLabel?: string;
+  lightAlt?: string;
+  darkAlt?: string;
+  ariaLabel?: string;
   initialTarget?: number;
+  class?: string;
+  showBorderBottom?: boolean;
 }
 
 /**
@@ -136,29 +141,31 @@ export function ThemeCompareSlider(props: ThemeCompareSliderProps) {
   return (
     <div
       ref={containerRef}
-      class="relative aspect-[16/10] w-full select-none overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)] cursor-ew-resize group"
+      class={`relative aspect-[16/10] w-full select-none overflow-hidden bg-[var(--surface-muted)] cursor-ew-resize group ${
+        props.showBorderBottom !== false ? "border-b border-[var(--border-subtle)]" : ""
+      } ${props.class ?? ""}`}
       style={{ "touch-action": "none" }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
     >
-      {/* Base layer: Dark mode screenshot */}
+      {/* Base layer: Right/Dark preview */}
       <img
         src={props.darkSrc}
-        alt={`${props.alt} (Dark mode)`}
+        alt={props.darkAlt ?? `${props.alt} (Dark mode)`}
         draggable={false}
         class="pointer-events-none block h-full w-full object-cover object-top"
       />
 
-      {/* Clipped overlay layer: Light mode screenshot */}
+      {/* Clipped overlay layer: Left/Light preview */}
       <div
         class="pointer-events-none absolute inset-0"
         style={{ "clip-path": `inset(0 ${100 - pos()}% 0 0)` }}
       >
         <img
           src={props.lightSrc}
-          alt={`${props.alt} (Light mode)`}
+          alt={props.lightAlt ?? `${props.alt} (Light mode)`}
           draggable={false}
           class="block h-full w-full object-cover object-top"
         />
@@ -167,7 +174,7 @@ export function ThemeCompareSlider(props: ThemeCompareSliderProps) {
       {/* Subtle corner labels */}
       <span
         aria-hidden="true"
-        class={`pointer-events-none absolute top-2.5 left-2.5 rounded-[var(--radius-pill)] bg-white/90 px-2.5 py-0.5 text-[0.65rem] font-semibold text-[#18181b] shadow-sm backdrop-blur-xs transition-opacity duration-200 ${
+        class={`pointer-events-none absolute top-2.5 left-2.5 rounded-[var(--radius-pill)] border border-black/10 bg-white/90 px-2.5 py-0.5 text-[0.65rem] font-semibold text-[#18181b] shadow-sm backdrop-blur-xs transition-opacity duration-200 ${
           pos() < 16 ? "opacity-0" : "opacity-100"
         }`}
       >
@@ -175,7 +182,7 @@ export function ThemeCompareSlider(props: ThemeCompareSliderProps) {
       </span>
       <span
         aria-hidden="true"
-        class={`pointer-events-none absolute top-2.5 right-2.5 rounded-[var(--radius-pill)] bg-[#18181b]/88 px-2.5 py-0.5 text-[0.65rem] font-semibold text-white shadow-sm backdrop-blur-xs transition-opacity duration-200 ${
+        class={`pointer-events-none absolute top-2.5 right-2.5 rounded-[var(--radius-pill)] border border-white/15 bg-[#18181b]/88 px-2.5 py-0.5 text-[0.65rem] font-semibold text-white shadow-sm backdrop-blur-xs transition-opacity duration-200 ${
           pos() > 84 ? "opacity-0" : "opacity-100"
         }`}
       >
@@ -192,7 +199,7 @@ export function ThemeCompareSlider(props: ThemeCompareSliderProps) {
           type="button"
           role="slider"
           tabindex={0}
-          aria-label={`Compare light and dark mode for ${props.alt}`}
+          aria-label={props.ariaLabel ?? `Compare light and dark mode for ${props.alt}`}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(pos())}

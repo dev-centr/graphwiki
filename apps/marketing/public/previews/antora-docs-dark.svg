@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" role="img" aria-label="Antora 3 Documentation UI dark mode preview">
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .mono { font-family: "IBM Plex Mono", ui-monospace, Menlo, monospace; }
+    </style>
+  </defs>
+
+  <!-- Main canvas -->
+  <rect width="1280" height="800" fill="#14171c"/>
+
+  <!-- Antora 3 dark top navbar -->
+  <rect width="1280" height="58" fill="#0d1117"/>
+  <line x1="0" y1="58" x2="1280" y2="58" stroke="#2d333b" stroke-width="1"/>
+  <rect x="28" y="16" width="26" height="26" rx="4" fill="#3b82f6"/>
+  <path d="M35 34 L41 22 L47 34 M37.5 30 H44.5" stroke="#ffffff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="66" y="35" class="sans" font-size="18" font-weight="600" fill="#e6edf3">Antora Docs</text>
+  <text x="206" y="34" class="sans" font-size="13.5" fill="#adbac7">Guide</text>
+  <text x="268" y="34" class="sans" font-size="13.5" fill="#adbac7">Modules</text>
+  <text x="348" y="34" class="sans" font-size="13.5" fill="#adbac7">API</text>
+  <text x="398" y="34" class="sans" font-size="13.5" fill="#6cb6ff">Wiki Bridge</text>
+
+  <!-- Search box in navbar -->
+  <rect x="920" y="13" width="236" height="32" rx="4" fill="#161b22" stroke="#30363d"/>
+  <text x="936" y="34" class="sans" font-size="13" fill="#8b949e">Search docs…</text>
+  <rect x="1174" y="13" width="80" height="32" rx="4" fill="#1f6feb"/>
+  <text x="1194" y="34" class="sans" font-size="12.5" font-weight="600" fill="#ffffff">v3.1.x</text>
+
+  <!-- Left navigation sidebar -->
+  <rect x="0" y="58" width="280" height="742" fill="#1c2128"/>
+  <line x1="280" y1="58" x2="280" y2="800" stroke="#2d333b" stroke-width="1.5"/>
+
+  <text x="24" y="96" class="sans" font-size="12" font-weight="700" fill="#8b949e" letter-spacing="0.06em">COMPONENT</text>
+  <text x="24" y="122" class="sans" font-size="16" font-weight="700" fill="#e6edf3">System Reference</text>
+  <rect x="24" y="136" width="68" height="22" rx="3" fill="#2d333b"/>
+  <text x="36" y="152" class="mono" font-size="11.5" font-weight="600" fill="#cdd9e5">3.1 (latest)</text>
+
+  <line x1="24" y1="176" x2="256" y2="176" stroke="#2d333b"/>
+
+  <g class="sans" font-size="14" fill="#adbac7">
+    <text x="24" y="210" font-weight="700" fill="#e6edf3">Getting Started</text>
+    <text x="36" y="242">Playbook Setup</text>
+    <text x="36" y="272">Directory Layout</text>
+    <rect x="16" y="286" width="248" height="32" rx="4" fill="#1b2638"/>
+    <rect x="16" y="286" width="3.5" height="32" rx="1" fill="#58a6ff"/>
+    <text x="36" y="307" font-weight="600" fill="#6cb6ff">Wiki Graph Extension</text>
+    <text x="36" y="344">AsciiDoc Cross-Refs</text>
+    <text x="36" y="374">Federation Bridge</text>
+
+    <text x="24" y="422" font-weight="700" fill="#e6edf3">Architecture</text>
+    <text x="36" y="454">Content Sources</text>
+    <text x="36" y="484">Versioned Trees</text>
+    <text x="36" y="514">Shared UUID Maps</text>
+    <text x="36" y="544">Claim Provenance</text>
+
+    <text x="24" y="592" font-weight="700" fill="#e6edf3">Deployment</text>
+    <text x="36" y="624">Cloudflare D1 / Workers</text>
+    <text x="36" y="654">Static Export + Hybrid</text>
+  </g>
+
+  <!-- Main content column -->
+  <rect x="280" y="58" width="760" height="38" fill="#14171c"/>
+  <line x1="280" y1="96" x2="1280" y2="96" stroke="#2d333b"/>
+  <text x="328" y="82" class="sans" font-size="13" fill="#8b949e">System Reference  /  Getting Started  /  <tspan fill="#e6edf3" font-weight="600">Wiki Graph Extension</tspan></text>
+
+  <text x="328" y="158" class="sans" font-size="34" font-weight="700" fill="#e6edf3">Antora 3 + GraphWiki Bridge</text>
+  <line x1="328" y1="176" x2="996" y2="176" stroke="#2d333b" stroke-width="1.5"/>
+
+  <text x="328" y="216" class="sans" font-size="15.5" fill="#cdd9e5">
+    <tspan x="328" dy="0">Connect versioned AsciiDoc playbooks directly to a live, editable</tspan>
+    <tspan x="328" dy="25">GraphWiki instance. Authors keep structured docs in Git while readers</tspan>
+    <tspan x="328" dy="25">explore connected topics, notes, and cross-wiki references in one shell.</tspan>
+  </text>
+
+  <!-- Antora NOTE admonition -->
+  <rect x="328" y="298" width="668" height="86" rx="4" fill="#1b2638" stroke="#2f4a73"/>
+  <rect x="328" y="298" width="5" height="86" rx="2" fill="#58a6ff"/>
+  <text x="352" y="328" class="sans" font-size="13" font-weight="700" fill="#6cb6ff" letter-spacing="0.04em">NOTE</text>
+  <text x="352" y="352" class="sans" font-size="14" fill="#cdd9e5">
+    <tspan x="352" dy="0">Requires co-instancing an Antora docs site alongside GraphWiki so</tspan>
+    <tspan x="352" dy="21">component versions, xrefs, and UUID maps stay synchronized at build time.</tspan>
+  </text>
+
+  <!-- Section heading + code block -->
+  <text x="328" y="432" class="sans" font-size="22" font-weight="700" fill="#e6edf3">Playbook Integration</text>
+  <rect x="328" y="452" width="668" height="148" rx="4" fill="#161b22" stroke="#2d333b"/>
+  <g class="mono" font-size="13.5" fill="#e6edf3">
+    <text x="352" y="486" fill="#8b949e"># antora-playbook.yml</text>
+    <text x="352" y="512"><tspan fill="#6cb6ff">antora:</tspan></text>
+    <text x="352" y="538">  <tspan fill="#6cb6ff">extensions:</tspan></text>
+    <text x="352" y="564">    - <tspan fill="#7ee787">require:</tspan> '@antora-supplemental/wiki-bridge'</text>
+    <text x="352" y="586">      <tspan fill="#7ee787">wiki_url:</tspan> https://wiki.example.org</text>
+  </g>
+
+  <!-- Right TOC rail -->
+  <line x1="1040" y1="96" x2="1040" y2="800" stroke="#2d333b"/>
+  <text x="1066" y="138" class="sans" font-size="12" font-weight="700" fill="#8b949e" letter-spacing="0.06em">CONTENTS</text>
+  <g class="sans" font-size="13.5" fill="#8b949e">
+    <text x="1066" y="170" font-weight="600" fill="#58a6ff">Overview</text>
+    <text x="1066" y="200">Playbook Integration</text>
+    <text x="1066" y="230">UUID Cross-References</text>
+    <text x="1066" y="260">Federation Sync</text>
+    <text x="1066" y="290">Hybrid Skin Preset</text>
+  </g>
+
+  <!-- Bottom subtle bar -->
+  <rect x="280" y="746" width="1000" height="54" fill="#1c2128"/>
+  <line x1="280" y1="746" x2="1280" y2="746" stroke="#2d333b"/>
+  <text x="328" y="778" class="sans" font-size="12.5" fill="#8b949e">Generated with Antora 3.1 + GraphWiki Extension</text>
+</svg>

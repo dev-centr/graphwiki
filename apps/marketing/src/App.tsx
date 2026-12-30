@@ -504,48 +504,18 @@ export default function App(props: { demoUrl: string }) {
                 </div>
               </Card>
 
-              {/* Antora 3 + GraphWiki Flagship Integration (diagonally split 2-in-1 preview) */}
+              {/* Antora 3 + GraphWiki Flagship Integration (before/after reveal slider) */}
               <Card class="overflow-hidden flex flex-col border-[var(--accent-primary)]/40">
-                <div class="relative aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
-                  {/* Top-left triangle: Antora 3 Docs */}
-                  <div
-                    class="absolute inset-0"
-                    style={{ "clip-path": "polygon(0 0, 100% 0, 0 100%)" }}
-                  >
-                    <img
-                      src="/previews/antora-docs.svg"
-                      alt="Antora 3 documentation site preview"
-                      class="h-full w-full object-cover object-left-top"
-                    />
-                  </div>
-                  {/* Bottom-right triangle: GraphWiki */}
-                  <div
-                    class="absolute inset-0"
-                    style={{ "clip-path": "polygon(100% 0, 100% 100%, 0 100%)" }}
-                  >
-                    <img
-                      src={dark() ? "/previews/theme-classic-dark.png" : "/previews/theme-classic.png"}
-                      alt="GraphWiki preview"
-                      class="h-full w-full object-cover object-center"
-                    />
-                  </div>
-                  {/* Crisp diagonal divider line */}
-                  <svg
-                    viewBox="0 0 100 100"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                    class="pointer-events-none absolute inset-0 h-full w-full"
-                  >
-                    <line x1="0" y1="100" x2="100" y2="0" stroke="var(--accent-primary)" stroke-width="1.6" />
-                  </svg>
-                  {/* Clear corner labels */}
-                  <span class="pointer-events-none absolute top-2 left-2 rounded-[var(--radius-pill)] bg-[#191919]/90 px-2.5 py-0.5 text-[0.65rem] font-semibold text-white shadow-sm">
-                    Antora 3 Docs
-                  </span>
-                  <span class="pointer-events-none absolute right-2 bottom-2 rounded-[var(--radius-pill)] bg-[var(--accent-primary-fill)] px-2.5 py-0.5 text-[0.65rem] font-semibold text-white shadow-sm">
-                    GraphWiki
-                  </span>
-                </div>
+                <ThemeCompareSlider
+                  lightSrc={dark() ? "/previews/antora-docs-dark.svg" : "/previews/antora-docs.svg"}
+                  darkSrc={dark() ? "/previews/theme-classic-dark.png" : "/previews/theme-classic.png"}
+                  alt="Antora 3 Docs and GraphWiki integration"
+                  lightLabel="Antora 3 Docs"
+                  darkLabel="GraphWiki"
+                  lightAlt="Antora 3 documentation site preview"
+                  darkAlt="GraphWiki Classic interface preview"
+                  ariaLabel="Compare Antora 3 Docs and GraphWiki live demo preview"
+                />
                 <div class="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
@@ -623,17 +593,18 @@ export default function App(props: { demoUrl: string }) {
                 </div>
               </div>
               <div class="lg:col-span-5">
-                <div class="relative aspect-[16/10] w-full overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)]">
-                  <div class="absolute inset-0" style={{ "clip-path": "polygon(0 0, 100% 0, 0 100%)" }}>
-                    <img src="/previews/antora-docs.svg" alt="Antora 3 Docs preview" class="h-full w-full object-cover object-left-top" />
-                  </div>
-                  <div class="absolute inset-0" style={{ "clip-path": "polygon(100% 0, 100% 100%, 0 100%)" }}>
-                    <img src="/previews/theme-classic.png" alt="GraphWiki preview" class="h-full w-full object-cover object-center" />
-                  </div>
-                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full">
-                    <line x1="0" y1="100" x2="100" y2="0" stroke="var(--accent-primary)" stroke-width="1.6" />
-                  </svg>
-                </div>
+                <ThemeCompareSlider
+                  lightSrc={dark() ? "/previews/antora-docs-dark.svg" : "/previews/antora-docs.svg"}
+                  darkSrc={dark() ? "/previews/theme-classic-dark.png" : "/previews/theme-classic.png"}
+                  alt="Antora 3 Docs Bridge"
+                  lightLabel="Antora 3 Docs"
+                  darkLabel="GraphWiki"
+                  lightAlt="Antora 3 documentation site preview"
+                  darkAlt="GraphWiki Classic interface preview"
+                  ariaLabel="Compare Antora 3 Docs and GraphWiki preview"
+                  showBorderBottom={false}
+                  class="rounded-none border-0 shadow-[0_10px_28px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.45)]"
+                />
               </div>
             </QuadBeamCard>
 
