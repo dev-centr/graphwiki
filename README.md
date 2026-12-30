@@ -36,6 +36,11 @@ pnpm test
 pnpm build
 ```
 
+## Documentation
+
+- [Database Architecture](docs/DATABASE-ARCHITECTURE.md) — Why SQLite / Turso / D1 adjacency tables beat a dedicated graph database for typical wikis, plus dual-model `DbAdapter` + optional `GraphStore` design.
+- [Environment Variables](docs/ENV-VARIABLES.md) — Names-only environment variable registry.
+
 ## License
 
 Source-available under Brand Guardian License 1.0 — No Competing Use — see [LICENSE](LICENSE) and [NOTICE](NOTICE).

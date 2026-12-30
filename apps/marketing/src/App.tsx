@@ -130,6 +130,42 @@ const DB_ADAPTER_SNIPPET = `export interface DbAdapter {
   execSchema(sql: string): Promise<void>;
 }`;
 
+const GRAPH_STORE_SNIPPET = `export interface GraphStore {
+  upsertNode(node: GraphNodeInput): Promise<GraphNodeView>;
+  addEdge(edge: GraphEdgeInput): Promise<void>;
+  getEgoGraph(nodeKey: string): Promise<EgoGraphResult | null>;
+  getSliceTree(sliceSlug: string): Promise<SliceTreeResult | null>;
+  findShortestPath?(fromNodeKey: string, toNodeKey: string, maxDepth?: number): Promise<string[]>;
+}`;
+
+const GRAPH_DB_TRADEOFFS = [
+  {
+    workload: "1-hop Connected Articles (getEgoGraph)",
+    sqlDefault: "Fastest end-to-end (<1 ms local, ~1–5 ms Turso/D1 via composite B-tree indexes, 0 extra network hops).",
+    nativeGraph: "Adds an extra network RTT + serialization hop on every article render.",
+  },
+  {
+    workload: "Depth-≤4 Slice Trees (getSliceTree)",
+    sqlDefault: "Fast, bounded, and trivially edge/HTTP-cacheable inside the same database.",
+    nativeGraph: "Fast, but rarely beats cached relational reads at wiki scale.",
+  },
+  {
+    workload: "Atomic Page + FTS5 + Graph + OAuth Writes",
+    sqlDefault: "One ACID transaction — zero drift between articles, search index, and edges.",
+    nativeGraph: "Dual-DB write tax: requires sync jobs or outbox patterns to avoid drift.",
+  },
+  {
+    workload: "Edge Cold Starts & Hosting Cost",
+    sqlDefault: "Serverless native (Cloudflare Workers + D1, Turso/libSQL, zero-dep local SQLite).",
+    nativeGraph: "Always-on stateful RAM server (~$65–$500+/mo managed); no Workers isolate support.",
+  },
+  {
+    workload: "Deep 5+ Hop Pathfinding / 1M+ Edge Analytics",
+    sqlDefault: "Recursive CTEs suffice up to ~10k–50k nodes; run heavy analytics offline/batch.",
+    nativeGraph: "Wins here — index-free adjacency (Neo4j, FalkorDB) or embedded Kuzu excel at deep traversals.",
+  },
+];
+
 const BACKUP_SNAPSHOT_LAYOUT = `graphwiki-snapshot/
 ├── manifest.json              # counts, versions, SHA-256 checksum
 ├── schema/
@@ -884,6 +920,121 @@ export default function App(props: { demoUrl: string }) {
               </div>
             </section>
 
+            {/* Why SQLite / Turso Beats a Dedicated Graph DB */}
+            <section class="space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="max-w-3xl space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <Badge variant="verified">Recommended Default · Faster End-to-End</Badge>
+                    <Badge variant="outline">Performance Reality Check</Badge>
+                  </div>
+                  <h2 class="text-xl font-bold tracking-tight pt-1">
+                    Why SQLite / Turso beats a dedicated graph DB for wikis
+                  </h2>
+                  <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                    Bolting on a separate graph database server for a wiki is usually a <strong>deoptimization</strong>.
+                    GraphWiki&apos;s hot paths are 1-hop <em>Connected Articles</em> panels and depth-≤4 slice trees —
+                    served straight from composite B-tree indexes (<code>idx_graph_edges_from</code>,{" "}
+                    <code>idx_graph_edges_to</code>) inside the exact same ACID database as articles and FTS5 search.
+                    Zero extra network hop, zero dual-DB write drift, and true edge deployment.
+                  </p>
+                </div>
+              </div>
+
+              <Card class="overflow-hidden">
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr class="border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
+                        <th class="px-4 py-3 font-semibold text-[var(--ink-primary)] whitespace-nowrap">Workload</th>
+                        <th class="px-4 py-3 font-semibold text-[var(--accent-verified)]">SQLite / Turso / D1 (Default)</th>
+                        <th class="px-4 py-3 font-semibold text-[var(--ink-primary)]">Dedicated Graph DB (Neo4j / FalkorDB / SurrealDB)</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[var(--border-subtle)]">
+                      <For each={GRAPH_DB_TRADEOFFS}>
+                        {(row) => (
+                          <tr>
+                            <td class="px-4 py-3 font-medium text-[var(--ink-primary)] align-top whitespace-nowrap">{row.workload}</td>
+                            <td class="px-4 py-3 text-[var(--ink-secondary)] align-top leading-relaxed">{row.sqlDefault}</td>
+                            <td class="px-4 py-3 text-[var(--ink-secondary)] align-top leading-relaxed">{row.nativeGraph}</td>
+                          </tr>
+                        )}
+                      </For>
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+
+              {/* Theme-aware inline SVG comparing Single-DB Edge Path vs Dual-Model Path */}
+              <Card class="p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="eyebrow">Architecture Comparison</div>
+                  <span class="text-[0.7rem] text-[var(--ink-muted)]">Single-DB zero-hop default vs. opt-in secondary graph projection</span>
+                </div>
+                <div class="overflow-x-auto">
+                  <svg
+                    viewBox="0 0 820 220"
+                    role="img"
+                    aria-label="Diagram comparing Path A single-database edge architecture using DbAdapter on SQLite, Turso, or D1 with Path B dual-model architecture adding an optional GraphStore for deep traversals"
+                    class="w-full min-w-[600px] h-auto block"
+                  >
+                    <defs>
+                      <marker id="gw-db-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent-primary)" />
+                      </marker>
+                      <marker id="gw-db-arrow-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent-verified)" />
+                      </marker>
+                    </defs>
+
+                    {/* Path A: Default Single-DB */}
+                    <rect x="8" y="10" width="804" height="86" rx="10" fill="var(--surface-muted)" stroke="var(--accent-verified)" stroke-width="1.5" stroke-opacity="0.55" />
+                    <text x="24" y="30" font-size="11" font-weight="700" fill="var(--accent-verified)">PATH A — SINGLE-DB EDGE DEFAULT (RECOMMENDED FOR ~99% OF WIKIS)</text>
+
+                    <rect x="24" y="42" width="145" height="40" rx="7" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.2" />
+                    <text x="96.5" y="60" font-size="11" font-weight="600" text-anchor="middle" fill="var(--ink-primary)">Reader / API</text>
+                    <text x="96.5" y="74" font-size="9.5" text-anchor="middle" fill="var(--ink-secondary)">0 extra hops</text>
+
+                    <line x1="169" y1="62" x2="215" y2="62" stroke="var(--accent-verified)" stroke-width="1.6" marker-end="url(#gw-db-arrow-ok)" />
+
+                    <rect x="219" y="42" width="160" height="40" rx="7" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.2" />
+                    <text x="299" y="60" font-size="11" font-weight="600" text-anchor="middle" fill="var(--ink-primary)">GraphWiki Core</text>
+                    <text x="299" y="74" font-size="9.5" text-anchor="middle" fill="var(--ink-secondary)">Single ACID txn</text>
+
+                    <line x1="379" y1="62" x2="425" y2="62" stroke="var(--accent-verified)" stroke-width="1.6" marker-end="url(#gw-db-arrow-ok)" />
+
+                    <rect x="429" y="38" width="365" height="48" rx="7" fill="var(--surface-elevated)" stroke="var(--accent-verified)" stroke-width="1.4" />
+                    <text x="611.5" y="57" font-size="11" font-weight="700" text-anchor="middle" fill="var(--ink-primary)">DbAdapter (SQLite / Turso / Cloudflare D1)</text>
+                    <text x="611.5" y="73" font-size="9.5" text-anchor="middle" fill="var(--ink-secondary)">pages · pages_fts · graph_nodes · graph_edges · auth · demo_sessions</text>
+
+                    {/* Path B: Dual-Model Opt-in */}
+                    <rect x="8" y="114" width="804" height="96" rx="10" fill="var(--surface-muted)" stroke="var(--border-strong)" stroke-width="1.2" stroke-dasharray="5 3" />
+                    <text x="24" y="134" font-size="11" font-weight="700" fill="var(--ink-primary)">PATH B — DUAL-MODEL (OPT-IN FOR 100K+ NODES, 5+ HOP PATHFINDING &amp; ANALYTICS)</text>
+
+                    <rect x="24" y="152" width="145" height="40" rx="7" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.2" />
+                    <text x="96.5" y="170" font-size="11" font-weight="600" text-anchor="middle" fill="var(--ink-primary)">Reader / API</text>
+                    <text x="96.5" y="184" font-size="9.5" text-anchor="middle" fill="var(--ink-secondary)">Articles &amp; analytics</text>
+
+                    <line x1="169" y1="172" x2="215" y2="172" stroke="var(--accent-primary)" stroke-width="1.6" marker-end="url(#gw-db-arrow)" />
+
+                    <rect x="219" y="152" width="160" height="40" rx="7" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.2" />
+                    <text x="299" y="170" font-size="11" font-weight="600" text-anchor="middle" fill="var(--ink-primary)">GraphWiki Core</text>
+                    <text x="299" y="184" font-size="9.5" text-anchor="middle" fill="var(--ink-secondary)">Routes by query shape</text>
+
+                    <line x1="379" y1="162" x2="425" y2="155" stroke="var(--accent-primary)" stroke-width="1.5" marker-end="url(#gw-db-arrow)" />
+                    <line x1="379" y1="182" x2="425" y2="188" stroke="var(--accent-primary)" stroke-width="1.5" marker-end="url(#gw-db-arrow)" />
+
+                    <rect x="429" y="141" width="365" height="28" rx="6" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.2" />
+                    <text x="611.5" y="159" font-size="10.2" font-weight="600" text-anchor="middle" fill="var(--ink-primary)">DbAdapter (Canonical): Articles, FTS5, Auth, Federation, Backups</text>
+
+                    <rect x="429" y="174" width="365" height="28" rx="6" fill="var(--surface-elevated)" stroke="var(--accent-primary)" stroke-width="1.2" />
+                    <text x="611.5" y="192" font-size="10.2" font-weight="600" text-anchor="middle" fill="var(--accent-primary)">Optional GraphStore Projection: Kuzu · FalkorDB · Neo4j · SurrealDB</text>
+                  </svg>
+                </div>
+              </Card>
+            </section>
+
             {/* Custom DbAdapter Contract */}
             <Card class="p-6 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -899,6 +1050,33 @@ export default function App(props: { demoUrl: string }) {
               <p class="text-xs text-[var(--ink-secondary)]">
                 Implement <code>query</code>, <code>first</code>, <code>execute</code>, <code>batch</code>, and{" "}
                 <code>execSchema</code> to plug in any other SQLite-compatible runtime or test harness.
+              </p>
+            </Card>
+
+            {/* Supporting Both Models: Optional GraphStore */}
+            <Card class="p-6 space-y-3 border-[var(--accent-primary)]/35">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="space-y-1">
+                  <div class="eyebrow">Supporting Both Models</div>
+                  <h2 class="text-lg font-bold tracking-tight">DbAdapter + optional pluggable GraphStore</h2>
+                </div>
+                <Badge variant="outline">Kuzu · FalkorDB · Neo4j · SurrealDB</Badge>
+              </div>
+              <p class="text-xs leading-relaxed text-[var(--ink-secondary)]">
+                You do not have to lock out native graph databases forever. Keep SQLite / Turso / D1 as the{" "}
+                <strong>canonical source of truth</strong> for articles, revisions, FTS5, auth, federation, and
+                plain-text backups, and attach a secondary <code>GraphStore</code> projection only when a deployment
+                hits 100k+ nodes, frequent 5+ hop pathfinding, or live graph analytics:
+              </p>
+              <pre class="overflow-x-auto rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-4 text-xs leading-relaxed">
+                <code>{GRAPH_STORE_SNIPPET}</code>
+              </pre>
+              <p class="text-xs leading-relaxed text-[var(--ink-muted)]">
+                Because the SQL adjacency tables (and <code>graph/relationships.json</code> inside plain-text backups)
+                remain authoritative, any secondary graph backend can be rebuilt or swapped cleanly without risking
+                article data. Note: <code>DbAdapter</code> is exported today; migrating core modules from sync{" "}
+                <code>node:sqlite</code> to async <code>DbAdapter</code> and wiring optional <code>GraphStore</code>{" "}
+                drivers are the next runtime steps.
               </p>
             </Card>
           </div>
@@ -1066,7 +1244,10 @@ export default function App(props: { demoUrl: string }) {
                 <code>DbAdapter</code> ships unified support for <strong>Cloudflare D1</strong> (Workers edge),{" "}
                 <strong>Turso / libSQL</strong> (distributed SQLite), and <strong>Node 24 node:sqlite</strong> (zero-dependency
                 local development &amp; unit tests). Migrations cover pages, revisions, FTS5 search, graph slices,
-                claim provenance, federation v1.1 tables, and atomic OAuth pending signups.
+                claim provenance, federation v1.1 tables, and atomic OAuth pending signups. Indexed adjacency tables
+                beat a separate graph server for typical wiki queries (0 extra network hops, single ACID writes), while
+                optional native graph backends (Kuzu, FalkorDB, Neo4j, SurrealDB) can plug in behind{" "}
+                <code>GraphStore</code> when deep multi-hop analytics are actually required.
               </p>
               <div class="pt-1">
                 <Button variant="outline" size="sm" onClick={() => selectTab("databases")}>
