@@ -8,6 +8,7 @@ import { getArticleOfTheDay } from "./featured-daily.js";
 import { GraphRepository } from "./graph.js";
 import { AdminNotifier } from "./notifier.js";
 import { beginOAuthAuthorization, buildOAuthStateCookie, clearOAuthStateCookie, completeOAuthSignup, exchangeOAuthCallback, findOAuthProvider, getPendingOAuthSignup, getPublicOAuthProviders, handleOAuthIdentity, OAuthSignupError, readOAuthStateCookie, } from "./oauth.js";
+import { extractPageMetadataFromRow, parseKeywords, serializeAuthorCredit, } from "./metadata.js";
 import { renderWikiMarkup } from "./render.js";
 import { openGraphWikiDb, slugifyTitle } from "./schema.js";
 import { DEFAULT_SITE_CONFIG, extractOverrides, mergeSiteConfig } from "./site-config.js";
@@ -326,6 +327,7 @@ export function createGraphWikiApi(defaults) {
                 const knownRows = db.prepare("SELECT slug FROM pages WHERE is_deleted = 0").all();
                 const knownSlugs = new Set(knownRows.map((r) => r.slug));
                 const rendered = renderWikiMarkup(transformed, {
+                    contentModel: page.content_model,
                     knownSlugs,
                     resolveRemote: (prefix, target) => {
                         const r = fed.resolveRemoteTarget(prefix, target);
@@ -337,6 +339,7 @@ export function createGraphWikiApi(defaults) {
                     ? graph.listClaims({ nodeId: node.id, pageId: page.id })
                     : [];
                 const uuid = fed.ensurePageIdentity(page.id, page.slug).pageUuid;
+                const metadata = extractPageMetadataFromRow(page);
                 return json({
                     page: {
                         ...page,
@@ -345,7 +348,17 @@ export function createGraphWikiApi(defaults) {
                         raw_content: raw,
                         rendered_html: rendered.html,
                         toc: rendered.toc,
+                        metadata,
                     },
+                    metadata,
+                    latestAuthor: latestRev
+                        ? {
+                            name: latestRev.author_name,
+                            harness: latestRev.agent_harness || "",
+                            model: latestRev.agent_model || "",
+                            sourceKind: latestRev.source_kind || "human",
+                        }
+                        : null,
                     node,
                     ego: node ? graph.getEgoGraph(node.node_key) : null,
                     claims,
@@ -364,29 +377,78 @@ export function createGraphWikiApi(defaults) {
                 const content = String(body.content ?? "");
                 const title = (body.title || slug.replace(/_/g, " ")).trim();
                 const existing = db.prepare("SELECT * FROM pages WHERE slug = ?").get(slug);
-                const rendered = renderWikiMarkup(content);
+                const rendered = renderWikiMarkup(content, { contentModel: requestedFormat });
+                const existingMeta = extractPageMetadataFromRow(existing);
+                const markupMeta = rendered.metadata || {};
+                const inMeta = body.metadata;
+                const pickStr = (exp, mk, ex) => exp !== undefined ? exp.trim() : mk && mk.trim() ? mk.trim() : (ex || "").trim();
+                const mergedDescription = pickStr(inMeta?.description, markupMeta.description, existingMeta.description);
+                const mergedAudience = pickStr(inMeta?.audience, markupMeta.audience, existingMeta.audience);
+                const mergedUsageContext = pickStr(inMeta?.usageContext, markupMeta.usageContext, existingMeta.usageContext);
+                const mergedStatus = pickStr(inMeta?.status, markupMeta.status, existingMeta.status);
+                const mergedDiataxis = pickStr(inMeta?.diataxis, markupMeta.diataxis, existingMeta.diataxis);
+                const mergedDocType = pickStr(inMeta?.docType, markupMeta.docType, existingMeta.docType);
+                const mergedCanonicalUrl = pickStr(inMeta?.canonicalDocsUrl, markupMeta.canonicalDocsUrl, existingMeta.canonicalDocsUrl);
+                const mergedKeywords = inMeta?.keywords !== undefined
+                    ? parseKeywords(inMeta.keywords)
+                    : markupMeta.keywords && markupMeta.keywords.length > 0
+                        ? parseKeywords(markupMeta.keywords)
+                        : existingMeta.keywords || [];
+                const resolvedHarness = (body.harness ?? markupMeta.lastAuthor?.harness ?? "").trim();
+                const resolvedModel = (body.model ?? markupMeta.lastAuthor?.model ?? "").trim();
+                const nowIso = new Date().toISOString();
+                const existingOrigAuthor = String(existing?.orig_author_json || "").trim();
+                const origAuthorJson = existingOrigAuthor
+                    ? existingOrigAuthor
+                    : serializeAuthorCredit(inMeta?.origAuthor ??
+                        markupMeta.origAuthor ?? {
+                        name: auth.username,
+                        ...(resolvedHarness ? { harness: resolvedHarness } : {}),
+                        ...(resolvedModel ? { model: resolvedModel } : {}),
+                    });
+                const existingOrigCreated = String(existing?.orig_created_at || "").trim();
+                const origCreatedAt = existingOrigCreated
+                    ? existingOrigCreated
+                    : (inMeta?.origCreatedAt || markupMeta.origCreatedAt || existing?.created_at || nowIso).trim();
+                const mergedCategories = rendered.categories && rendered.categories.length > 0
+                    ? rendered.categories
+                    : existing
+                        ? (() => { try {
+                            return JSON.parse(existing.categories_json || "[]");
+                        }
+                        catch {
+                            return [];
+                        } })()
+                        : [];
+                const ftsCats = [...mergedCategories, ...mergedKeywords].join(" ");
                 if (existing) {
                     const revRes = db
-                        .prepare("INSERT INTO revisions (page_id, parent_rev_id, content_model, raw_content, summary, author_name, author_id, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-                        .run(existing.id, existing.latest_rev_id, requestedFormat, content, body.summary || "Updated", auth.username, auth.id, Buffer.byteLength(content));
-                    db.prepare("UPDATE pages SET title = ?, full_title = ?, content_model = ?, latest_rev_id = ?, rendered_html = ?, rendered_toc_json = ?, plain_text = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").run(title, title, requestedFormat, revRes.lastInsertRowid, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, existing.id);
+                        .prepare("INSERT INTO revisions (page_id, parent_rev_id, content_model, raw_content, summary, author_name, author_id, agent_harness, agent_model, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                        .run(existing.id, existing.latest_rev_id, requestedFormat, content, body.summary || "Updated", auth.username, auth.id, resolvedHarness, resolvedModel, Buffer.byteLength(content));
+                    db.prepare(`UPDATE pages SET title = ?, full_title = ?, content_model = ?, latest_rev_id = ?, rendered_html = ?, rendered_toc_json = ?, plain_text = ?, categories_json = ?,
+             description = ?, audience = ?, usage_context = ?, status = ?, diataxis = ?, doc_type = ?, keywords_json = ?, orig_author_json = ?, orig_created_at = ?, canonical_docs_url = ?,
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`).run(title, title, requestedFormat, revRes.lastInsertRowid, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, JSON.stringify(mergedCategories), mergedDescription, mergedAudience, mergedUsageContext, mergedStatus, mergedDiataxis, mergedDocType, JSON.stringify(mergedKeywords), origAuthorJson, origCreatedAt, mergedCanonicalUrl, existing.id);
                     db.prepare("DELETE FROM pages_fts WHERE slug = ?").run(slug);
-                    db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, ?, ?)").run(slug, title, existing.categories_json || "[]", rendered.plainText);
+                    db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, ?, ?)").run(slug, title, ftsCats, rendered.plainText);
                     const uuid = fed.ensurePageIdentity(existing.id, slug).pageUuid;
                     fed.recordChangeEvent({ eventType: "page.updated", entityUuid: uuid, slug, title, summary: body.summary || "Updated" });
-                    return json({ ok: true, slug, uuid, contentModel: requestedFormat });
+                    const updatedRow = db.prepare("SELECT * FROM pages WHERE id = ?").get(existing.id);
+                    return json({ ok: true, slug, uuid, contentModel: requestedFormat, metadata: extractPageMetadataFromRow(updatedRow) });
                 }
                 const ins = db
-                    .prepare("INSERT INTO pages (title, full_title, slug, content_model, rendered_html, rendered_toc_json, plain_text, summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-                    .run(title, title, slug, requestedFormat, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, body.summary || "");
+                    .prepare(`INSERT INTO pages (title, full_title, slug, content_model, rendered_html, rendered_toc_json, plain_text, categories_json, summary,
+             description, audience, usage_context, status, diataxis, doc_type, keywords_json, orig_author_json, orig_created_at, canonical_docs_url)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+                    .run(title, title, slug, requestedFormat, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, JSON.stringify(mergedCategories), body.summary || "", mergedDescription, mergedAudience, mergedUsageContext, mergedStatus, mergedDiataxis, mergedDocType, JSON.stringify(mergedKeywords), origAuthorJson, origCreatedAt, mergedCanonicalUrl);
                 const rev = db
-                    .prepare("INSERT INTO revisions (page_id, content_model, raw_content, summary, author_name, author_id, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?)")
-                    .run(ins.lastInsertRowid, requestedFormat, content, body.summary || "Initial revision", auth.username, auth.id, Buffer.byteLength(content));
+                    .prepare("INSERT INTO revisions (page_id, content_model, raw_content, summary, author_name, author_id, agent_harness, agent_model, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                    .run(ins.lastInsertRowid, requestedFormat, content, body.summary || "Initial revision", auth.username, auth.id, resolvedHarness, resolvedModel, Buffer.byteLength(content));
                 db.prepare("UPDATE pages SET latest_rev_id = ? WHERE id = ?").run(rev.lastInsertRowid, ins.lastInsertRowid);
-                db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, ?, ?)").run(slug, title, "[]", rendered.plainText);
+                db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, ?, ?)").run(slug, title, ftsCats, rendered.plainText);
                 const uuid = fed.ensurePageIdentity(Number(ins.lastInsertRowid), slug).pageUuid;
                 fed.recordChangeEvent({ eventType: "page.created", entityUuid: uuid, slug, title, summary: "Created" });
-                return json({ ok: true, slug, uuid, contentModel: requestedFormat }, 201);
+                const createdRow = db.prepare("SELECT * FROM pages WHERE id = ?").get(ins.lastInsertRowid);
+                return json({ ok: true, slug, uuid, contentModel: requestedFormat, metadata: extractPageMetadataFromRow(createdRow) }, 201);
             }
         }
         // --- Graph ---

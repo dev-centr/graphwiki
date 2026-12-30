@@ -1,6 +1,6 @@
 export type IconPreset = "graph-constellation" | "graph-mono" | "graph-quad" | "cube" | "book" | "custom";
 export type UiSkin = "modern" | "classic";
-export type DocumentFormat = "markdown" | "wikitext" | "asciidoc" | "plaintext";
+export type DocumentFormat = "markdown" | "wikitext" | "asciidoc" | "centrmark" | "plaintext";
 export declare const ALL_DOCUMENT_FORMATS: readonly DocumentFormat[];
 export declare function sanitizeEnabledFormats(val: unknown): DocumentFormat[] | null;
 export interface WikiSiteConfig {

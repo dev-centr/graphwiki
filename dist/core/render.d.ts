@@ -1,3 +1,5 @@
+import { type PageContextMetadata } from "./metadata.ts";
+import type { DocumentFormat } from "./site-config.ts";
 export interface TocItem {
     id: string;
     text: string;
@@ -12,19 +14,12 @@ export interface RenderResult {
         prefix: string;
         slug: string;
     }>;
+    metadata?: PageContextMetadata;
+    categories?: string[];
 }
 export declare function escapeHtml(raw: string): string;
-/**
- * Lightweight, safe Markdown + Wikitext-compatible renderer for MSWiki articles.
- * Never allows raw script/style HTML injection; supports:
- *   - ## / ### headings and == / === headings
- *   - ```lang ... ``` fenced code blocks
- *   - GFM pipe tables (wrapped in sticky-header .wiki-table-wrap)
- *   - [[Internal_Slug|Label]] and [[peer:Remote_Slug|Label]] cross-links
- *   - > / > [!WARNING] callouts
- *   - **bold**, *italic*, `inline code`, [label](https://...)
- */
-export declare function renderWikiMarkup(raw: string, opts?: {
+export interface RenderWikiOptions {
+    contentModel?: DocumentFormat | string;
     knownSlugs?: Set<string>;
     peerMap?: Map<string, string>;
     resolveRemote?: (prefix: string, target: string) => {
@@ -32,4 +27,15 @@ export declare function renderWikiMarkup(raw: string, opts?: {
         remoteTitle?: string;
         drifted?: boolean;
     } | null;
-}): RenderResult;
+}
+/**
+ * Multi-format, safe wiki markup renderer shared across GraphWiki skins.
+ * Never allows raw script/style HTML injection; supports:
+ *   - markdown (with optional YAML frontmatter)
+ *   - wikitext (with optional {{Page_meta|...}})
+ *   - centrmark (.cmk SDL frontmatter, ((...)) quotes, ::: directives, :: toc, @badge/@mention, [[semantic]] links)
+ *   - asciidoc (:description:/:page-*:, == headings, |=== tables, [source,lang] ---- blocks)
+ *   - plaintext
+ * Plus federated [[Internal_Slug|Label]], [[peer:Remote_Slug|Label]], and rename-safe [[peer@uuid|Label]] links.
+ */
+export declare function renderWikiMarkup(raw: string, opts?: RenderWikiOptions): RenderResult;

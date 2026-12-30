@@ -11,6 +11,7 @@ export * from "./feeds.ts";
 export * from "./notifier.ts";
 export * from "./auth.ts";
 export * from "./oauth.ts";
+export * from "./metadata.ts";
 export * from "./render.ts";
 export * from "./api.ts";
 export * from "./backups.ts";

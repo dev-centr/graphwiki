@@ -1,4 +1,4 @@
-export const ALL_DOCUMENT_FORMATS = ["markdown", "wikitext", "asciidoc", "plaintext"];
+export const ALL_DOCUMENT_FORMATS = ["markdown", "wikitext", "asciidoc", "centrmark", "plaintext"];
 const DOCUMENT_FORMAT_SET = new Set(ALL_DOCUMENT_FORMATS);
 export function sanitizeEnabledFormats(val) {
     if (!Array.isArray(val))
