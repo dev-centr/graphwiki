@@ -5,6 +5,7 @@ export interface ArticleOfTheDayView {
   slug: string;
   title: string;
   summary: string;
+  rendered_html: string;
   categories: string[];
   updated_at: string;
   node_key: string | null;
@@ -44,7 +45,7 @@ export function getArticleOfTheDay(db: DatabaseSync, dateKey?: string): ArticleO
 
   const existing = db
     .prepare(
-      `SELECT p.id, p.slug, p.title, p.summary, p.categories_json, p.updated_at,
+      `SELECT p.id, p.slug, p.title, p.summary, p.rendered_html, p.categories_json, p.updated_at,
               gn.node_key, gn.entity_kind
        FROM daily_featured_articles d
        JOIN pages p ON p.id = d.page_id
@@ -60,6 +61,7 @@ export function getArticleOfTheDay(db: DatabaseSync, dateKey?: string): ArticleO
       slug: String(existing.slug),
       title: String(existing.title),
       summary: String(existing.summary || ""),
+      rendered_html: String(existing.rendered_html || ""),
       categories: parseCategories(existing.categories_json),
       updated_at: String(existing.updated_at || ""),
       node_key: existing.node_key ? String(existing.node_key) : null,
@@ -70,7 +72,7 @@ export function getArticleOfTheDay(db: DatabaseSync, dateKey?: string): ArticleO
 
   const candidates = db
     .prepare(
-      `SELECT p.id, p.slug, p.title, p.summary, p.categories_json, p.updated_at,
+      `SELECT p.id, p.slug, p.title, p.summary, p.rendered_html, p.categories_json, p.updated_at,
               gn.node_key, gn.entity_kind
        FROM pages p
        LEFT JOIN graph_nodes gn ON gn.page_id = p.id
@@ -105,6 +107,7 @@ export function getArticleOfTheDay(db: DatabaseSync, dateKey?: string): ArticleO
     slug: String(chosen.slug),
     title: String(chosen.title),
     summary: String(chosen.summary || ""),
+    rendered_html: String(chosen.rendered_html || ""),
     categories: parseCategories(chosen.categories_json),
     updated_at: String(chosen.updated_at || ""),
     node_key: chosen.node_key ? String(chosen.node_key) : null,

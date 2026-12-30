@@ -357,6 +357,7 @@ test("getArticleOfTheDay persists daily selection and rotates across consecutive
 
   assert.ok(day1a.articleOfTheDay);
   assert.equal(day1a.articleOfTheDay.featured_date, "2026-12-29");
+  assert.ok(typeof day1a.articleOfTheDay.rendered_html === "string" && day1a.articleOfTheDay.rendered_html.length > 0);
   assert.equal(day1a.articleOfTheDay.slug, day1b.articleOfTheDay.slug);
   assert.equal(day2.articleOfTheDay.featured_date, "2026-12-30");
   assert.notEqual(day1a.articleOfTheDay.slug, day2.articleOfTheDay.slug);

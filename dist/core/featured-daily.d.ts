@@ -4,6 +4,7 @@ export interface ArticleOfTheDayView {
     slug: string;
     title: string;
     summary: string;
+    rendered_html: string;
     categories: string[];
     updated_at: string;
     node_key: string | null;

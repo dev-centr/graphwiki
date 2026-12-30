@@ -205,7 +205,20 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
           </p>
           <form onSubmit={handleSearch} style={{ display: "flex", gap: "0.45rem", "flex-wrap": "wrap" }}>
             <div style={{ position: "relative", flex: "1 1 14rem", "min-width": "0" }}>
-              <SearchIcon class="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-[var(--color-placeholder)]" />
+              <span
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  left: "0.65rem",
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  display: "inline-flex",
+                  color: "var(--color-placeholder)",
+                  "pointer-events": "none",
+                }}
+              >
+                <SearchIcon class="h-4 w-4" />
+              </span>
               <input
                 type="search"
                 class="mw-input"
@@ -225,77 +238,87 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
         {/* Clear float before solo Article of the Day */}
         <div style={{ clear: "both" }} />
 
-        {/* Article of the Day — solo row, 1:2.73 ratio, delayed wipe reveal */}
-        <h2 id="article-of-the-day" class="flex flex-wrap items-center gap-2.5">
-          <span>Article of the Day</span>
-          <Show when={articleOfTheDay()?.featured_date}>
-            {(d) => <span class="hybrid-badge hybrid-badge-neutral font-mono">{d()}</span>}
-          </Show>
-        </h2>
+        {/* Article of the Day — centered, distinct 3-zone Vector 2022 card with sharp faded article preview */}
+        <div id="article-of-the-day" class="mx-auto w-full max-w-[46rem]" style={{ "margin-top": "1.5rem", "margin-bottom": "1.5rem" }}>
+          <div class="mw-aotd-card">
+            <div class="mw-aotd-header">
+              <div class="flex flex-wrap items-center gap-2">
+                <span style={{ "font-family": "var(--mw-mono-font)", "font-size": "0.72rem", "font-weight": "600", "letter-spacing": "0.08em", "text-transform": "uppercase", color: "var(--color-subtle)" }}>
+                  Article of the Day
+                </span>
+                <Show when={articleOfTheDay()?.featured_date}>
+                  {(d) => <span class="hybrid-badge hybrid-badge-neutral font-mono">{d()}</span>}
+                </Show>
+              </div>
+              <Show when={(articleOfTheDay()?.categories || [])[0]}>
+                {(cat) => <span class="hybrid-badge hybrid-badge-live">{cat()}</span>}
+              </Show>
+            </div>
 
-        <div class="w-full max-w-[42rem]">
-          <div class="mw-aotd-card min-h-[12.5rem] sm:aspect-[2.73/1]">
-            <Show when={articleOfTheDay()}>
-              {(item) => (
-                <a
-                  href={`/wiki/${encodeURIComponent(item().slug)}`}
-                  style={{ "text-decoration": "none", color: "inherit" }}
-                  class="group flex h-full w-full flex-col justify-between p-5"
-                >
-                  <div class="space-y-2">
-                    <Show when={(item().categories || [])[0]}>
-                      {(cat) => <span class="hybrid-badge hybrid-badge-live">{cat()}</span>}
-                    </Show>
+            <div class="mw-aotd-viewport">
+              <Show when={articleOfTheDay()}>
+                {(item) => (
+                  <div class="mswiki-aotd-snippet-fade pointer-events-none select-none h-full px-6 py-5">
                     <div
                       style={{
                         "font-family": "var(--mw-heading-font)",
-                        "font-size": "1.35rem",
-                        "font-weight": "600",
+                        "font-size": "1.6rem",
+                        "font-weight": "400",
+                        "line-height": "1.2",
                         color: "var(--color-emphasized)",
+                        "border-bottom": "1px solid var(--border-color-base)",
+                        "padding-bottom": "0.28rem",
                       }}
                     >
                       {item().title}
                     </div>
-                    <p class="line-clamp-3 text-sm" style={{ margin: "0", color: "var(--color-subtle)" }}>
-                      {item().summary}
-                    </p>
+                    <div class="mw-sitesub" style={{ "margin-bottom": "0.45rem" }}>From {config().siteName}</div>
+                    <div
+                      class="mw-parser-output [&_h2:first-child]:mt-1.5 [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h2]:text-lg"
+                      style={{ "font-size": "0.9em" }}
+                      innerHTML={item().rendered_html || ""}
+                    />
                   </div>
-                  <div
-                    class="pt-3 inline-flex items-center gap-1.5 text-sm font-medium"
-                    style={{ color: "var(--color-link)" }}
-                  >
-                    Read article <ArrowRightIcon class="h-4 w-4" />
-                  </div>
-                </a>
-              )}
-            </Show>
+                )}
+              </Show>
 
-            <div
-              aria-hidden={aotdWiped() ? "true" : "false"}
-              class={`mswiki-aotd-curtain absolute inset-0 z-10 flex flex-col justify-between p-5 ${
-                aotdWiped() ? "mswiki-aotd-curtain-wiped" : ""
-              }`}
-              style={{ "background-color": "var(--background-color-neutral-subtle)" }}
-            >
-              <div class="space-y-2.5">
-                <Skeleton class="h-5 w-20 rounded-full" />
+              <div
+                aria-hidden={aotdWiped() ? "true" : "false"}
+                class={`mswiki-aotd-curtain absolute inset-0 z-10 flex flex-col justify-center gap-3 px-6 py-5 ${
+                  aotdWiped() ? "mswiki-aotd-curtain-wiped" : ""
+                }`}
+                style={{ "background-color": "var(--background-color-base)", "border-radius": "0" }}
+              >
                 <p
                   style={{
                     margin: "0",
                     "font-family": "var(--mw-heading-font)",
-                    "font-size": "1.25rem",
-                    "font-weight": "600",
+                    "font-size": "1.4rem",
+                    "font-weight": "500",
                     color: "var(--color-subtle)",
                   }}
                 >
                   Oh, what will it be today?
                 </p>
-                <div class="space-y-2">
+                <div class="space-y-2.5 max-w-xl">
                   <Skeleton class="h-3.5 w-11/12" />
                   <Skeleton class="h-3.5 w-4/5" />
+                  <Skeleton class="h-3.5 w-3/4" />
                 </div>
               </div>
-              <Skeleton class="h-4 w-28" />
+            </div>
+
+            <div class="mw-aotd-footer">
+              <span style={{ "font-size": "0.78rem", color: "var(--color-subtle)" }}>
+                Daily spotlight &middot; updates automatically
+              </span>
+              <Show when={articleOfTheDay()} fallback={<Skeleton class="h-8 w-28" />}>
+                {(item) => (
+                  <a href={`/wiki/${encodeURIComponent(item().slug)}`} class="hybrid-btn hybrid-btn-primary">
+                    Read article <ArrowRightIcon class="h-4 w-4" />
+                  </a>
+                )}
+              </Show>
             </div>
           </div>
         </div>
