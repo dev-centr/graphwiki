@@ -14,6 +14,7 @@ import {
   SunIcon,
   TerminalIcon,
 } from "@dev-centr/graphwiki/ui-modern";
+import { BackupProviderIcons } from "./components/BackupProviderIcons";
 import { ThemeCompareSlider } from "./components/ThemeCompareSlider";
 
 type MarketingTab = "overview" | "demos" | "extensions" | "backups" | "pipeline" | "architecture" | "federation";
@@ -25,6 +26,7 @@ interface FeatureCardItem {
   icon: typeof LayersIcon;
   actionLabel?: string;
   actionTab?: MarketingTab;
+  showBackupIcons?: boolean;
 }
 
 const FEATURES: FeatureCardItem[] = [
@@ -47,12 +49,13 @@ const FEATURES: FeatureCardItem[] = [
     icon: GlobeIcon,
   },
   {
-    eyebrow: "Backup with Git & EC2",
+    eyebrow: "Backup with anything",
     title: "Back up to Git, EC2, or Cloud Drives",
     body: "Save your articles and full history to GitHub, GitLab, Bitbucket, Forgejo, Mercurial, Jujutsu, AWS EC2, Google Drive, Dropbox, or Box.com — plain-text backups you always own.",
     icon: ShieldCheckIcon,
     actionLabel: "See supported backup providers →",
     actionTab: "backups",
+    showBackupIcons: true,
   },
 ];
 
@@ -401,8 +404,11 @@ export default function App(props: { demoUrl: string }) {
                         <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">{f.body}</p>
                       </div>
                       <Show when={f.actionLabel && f.actionTab}>
-                        <div>
-                          <Button variant="outline" size="sm" onClick={() => selectTab(f.actionTab!)}>
+                        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                          <Show when={f.showBackupIcons}>
+                            <BackupProviderIcons />
+                          </Show>
+                          <Button variant="outline" size="sm" class="shrink-0" onClick={() => selectTab(f.actionTab!)}>
                             {f.actionLabel}
                           </Button>
                         </div>
