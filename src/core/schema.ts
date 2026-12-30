@@ -25,6 +25,16 @@ CREATE TABLE IF NOT EXISTS pages (
   plain_text TEXT NOT NULL DEFAULT '',
   categories_json TEXT NOT NULL DEFAULT '[]',
   summary TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  audience TEXT NOT NULL DEFAULT '',
+  usage_context TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT '',
+  diataxis TEXT NOT NULL DEFAULT '',
+  doc_type TEXT NOT NULL DEFAULT '',
+  keywords_json TEXT NOT NULL DEFAULT '[]',
+  orig_author_json TEXT NOT NULL DEFAULT '',
+  orig_created_at TEXT NOT NULL DEFAULT '',
+  canonical_docs_url TEXT NOT NULL DEFAULT '',
   view_count INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
@@ -42,6 +52,8 @@ CREATE TABLE IF NOT EXISTS revisions (
   author_name TEXT NOT NULL DEFAULT 'Anonymous',
   author_id INTEGER,
   source_kind TEXT NOT NULL DEFAULT 'human',
+  agent_harness TEXT NOT NULL DEFAULT '',
+  agent_model TEXT NOT NULL DEFAULT '',
   size_bytes INTEGER NOT NULL DEFAULT 0,
   size_delta INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
@@ -412,6 +424,7 @@ export function openGraphWikiDb(explicitPath?: string): DatabaseSync {
   }
   db.exec("PRAGMA foreign_keys = OFF;");
   db.exec(GRAPHWIKI_SCHEMA_SQL);
+  ensureMetadataColumns(db);
   const sliceCount = (db.prepare("SELECT COUNT(*) AS c FROM slice_definitions").get() as { c: number }).c;
   if (sliceCount === 0) {
     db.exec(`
@@ -424,6 +437,38 @@ export function openGraphWikiDb(explicitPath?: string): DatabaseSync {
     `);
   }
   return db;
+}
+
+export function ensureMetadataColumns(db: DatabaseSync): void {
+  const pageCols = new Set(
+    (db.prepare("PRAGMA table_info(pages)").all() as Array<{ name: string }>).map((c) => c.name)
+  );
+  const pageAdditions: Array<[string, string]> = [
+    ["description", "TEXT NOT NULL DEFAULT ''"],
+    ["audience", "TEXT NOT NULL DEFAULT ''"],
+    ["usage_context", "TEXT NOT NULL DEFAULT ''"],
+    ["status", "TEXT NOT NULL DEFAULT ''"],
+    ["diataxis", "TEXT NOT NULL DEFAULT ''"],
+    ["doc_type", "TEXT NOT NULL DEFAULT ''"],
+    ["keywords_json", "TEXT NOT NULL DEFAULT '[]'"],
+    ["orig_author_json", "TEXT NOT NULL DEFAULT ''"],
+    ["orig_created_at", "TEXT NOT NULL DEFAULT ''"],
+    ["canonical_docs_url", "TEXT NOT NULL DEFAULT ''"],
+  ];
+  for (const [col, def] of pageAdditions) {
+    if (!pageCols.has(col)) db.exec(`ALTER TABLE pages ADD COLUMN ${col} ${def};`);
+  }
+
+  const revCols = new Set(
+    (db.prepare("PRAGMA table_info(revisions)").all() as Array<{ name: string }>).map((c) => c.name)
+  );
+  const revAdditions: Array<[string, string]> = [
+    ["agent_harness", "TEXT NOT NULL DEFAULT ''"],
+    ["agent_model", "TEXT NOT NULL DEFAULT ''"],
+  ];
+  for (const [col, def] of revAdditions) {
+    if (!revCols.has(col)) db.exec(`ALTER TABLE revisions ADD COLUMN ${col} ${def};`);
+  }
 }
 
 export function slugifyTitle(title: string): string {

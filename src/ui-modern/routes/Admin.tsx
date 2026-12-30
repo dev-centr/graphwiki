@@ -15,6 +15,7 @@ import { useSiteConfig } from "../lib/site-config-context.tsx";
 
 const FORMAT_OPTIONS: Array<{ value: DocumentFormat; label: string; hint: string }> = [
   { value: "markdown", label: "Markdown", hint: "Default, clean for most readers" },
+  { value: "centrmark", label: "CentrMark", hint: "SDL frontmatter, directives & [[semantic]] links" },
   { value: "wikitext", label: "Wikitext", hint: "Classic wiki markup" },
   { value: "asciidoc", label: "AsciiDoc", hint: "Technical docs markup" },
   { value: "plaintext", label: "Plain Text", hint: "Unformatted text notes" },
@@ -617,6 +618,27 @@ export default function AdminPage() {
                       }}
                     </For>
                   </div>
+                  <Show when={enabledFormats().length > 1}>
+                    <label class="flex flex-wrap items-center gap-2 pt-1 text-xs text-[var(--ink-secondary)]">
+                      <span class="font-medium">Preferred default format</span>
+                      <Select
+                        value={enabledFormats()[0]}
+                        onChange={(e) => {
+                          const chosen = e.currentTarget.value as DocumentFormat;
+                          setEnabledFormats([chosen, ...enabledFormats().filter((f) => f !== chosen)]);
+                        }}
+                        class="h-8 w-44 text-xs"
+                        aria-label="Preferred default format"
+                      >
+                        <For each={enabledFormats()}>
+                          {(fmt) => <option value={fmt}>{FORMAT_OPTIONS.find((o) => o.value === fmt)?.label || fmt}</option>}
+                        </For>
+                      </Select>
+                      <span class="text-[0.68rem] text-[var(--ink-muted)]">
+                        Editors warn when creating or saving in another enabled format.
+                      </span>
+                    </label>
+                  </Show>
                 </div>
 
                 <label class="flex items-center gap-2 text-xs text-[var(--ink-secondary)] cursor-pointer">

@@ -408,6 +408,50 @@
   .mswiki-aotd-snippet-fade .wiki-figure img {
     max-height: 8.5rem;
   }
+
+  .mw-page-context-lead {
+    margin: 0.75rem 0;
+    padding: 0.7rem 0.95rem;
+    border: 1px solid var(--border-subtle);
+    border-left: 3px solid var(--accent-primary);
+    border-radius: var(--radius-control);
+    background-color: var(--surface-muted);
+    font-size: 0.85rem;
+    line-height: 1.45;
+  }
+  .mw-page-context-dl {
+    margin: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 0.85rem;
+  }
+  .mw-page-context-dl dt { font-weight: 600; color: var(--ink-secondary); white-space: nowrap; }
+  .mw-page-context-dl dd { margin: 0; color: var(--ink-primary); }
+  .mw-keyword-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--border-subtle);
+    background: var(--surface-elevated);
+    color: var(--accent-primary);
+    font-size: 0.75rem;
+    text-decoration: none;
+  }
+  .cmk-blockquote {
+    margin: 0.85rem 0;
+    padding: 0.6rem 1rem;
+    border-left: 3px solid var(--accent-primary);
+    background: var(--surface-muted);
+    border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  }
+  .cmk-tabs { border: 1px solid var(--border-subtle); border-radius: var(--radius-control); overflow: hidden; margin: 0.85rem 0; }
+  .cmk-tab { padding: 0.65rem 0.9rem; border-top: 1px solid var(--border-subtle); }
+  .cmk-tab:first-child { border-top: 0; }
+  .cmk-tab-label { margin: 0 0 0.35rem; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-muted); }
+  .cmk-checklist { list-style: none; padding-left: 0.25rem; }
+  .cmk-badge { display: inline-flex; align-items: center; padding: 0.08rem 0.45rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: var(--accent-primary-soft); color: var(--ink-primary); border: 1px solid var(--border-subtle); }
+  .cmk-mention { font-weight: 600; color: var(--accent-primary); }
 }
 
 /* Smooth ease-out View Transition for Modern <-> Classic interface switcher */

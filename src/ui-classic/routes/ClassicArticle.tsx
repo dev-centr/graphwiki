@@ -1,6 +1,7 @@
 import { Meta, Title } from "@solidjs/meta";
 import { useParams } from "@solidjs/router";
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
+import { formatAuthorCredit, parseAuthorCredit, parseKeywords } from "../../core/metadata.ts";
 import type { DocumentFormat } from "../../core/site-config.ts";
 import { useAuth } from "../../ui-shared/auth-context.tsx";
 import { Skeleton } from "../../ui-modern/components/ui/card.tsx";
@@ -10,6 +11,7 @@ import { useClassicPage } from "../lib/classic-page-context.tsx";
 
 const FORMAT_LABELS: Record<DocumentFormat, string> = {
   markdown: "Markdown",
+  centrmark: "CentrMark (.cmk)",
   wikitext: "Wikitext",
   asciidoc: "AsciiDoc",
   plaintext: "Plain Text",
@@ -54,6 +56,15 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
   const [editSummary, setEditSummary] = createSignal("");
   const [saveMsg, setSaveMsg] = createSignal<string | null>(null);
 
+  const [metaDesc, setMetaDesc] = createSignal("");
+  const [metaAudience, setMetaAudience] = createSignal("");
+  const [metaUsage, setMetaUsage] = createSignal("");
+  const [metaStatus, setMetaStatus] = createSignal("");
+  const [metaDiataxis, setMetaDiataxis] = createSignal("");
+  const [metaDocType, setMetaDocType] = createSignal("");
+  const [metaKeywords, setMetaKeywords] = createSignal("");
+  const [metaCanonicalDocs, setMetaCanonicalDocs] = createSignal("");
+
   const [claimText, setClaimText] = createSignal("");
   const [claimScope, setClaimScope] = createSignal("v1.0");
   const [claimStatus, setClaimStatus] = createSignal("observed");
@@ -71,6 +82,15 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
   const applyClassicChrome = (d: any, slug: string) => {
     setCurrentSlug(slug);
     setEditBody(d.page.raw_content || "");
+    const m = d.metadata || d.page?.metadata || {};
+    setMetaDesc(m.description || "");
+    setMetaAudience(m.audience || "");
+    setMetaUsage(m.usageContext || "");
+    setMetaStatus(m.status || "");
+    setMetaDiataxis(m.diataxis || "");
+    setMetaDocType(m.docType || "");
+    setMetaKeywords(Array.isArray(m.keywords) ? m.keywords.join(", ") : "");
+    setMetaCanonicalDocs(m.canonicalDocsUrl || "");
     const fmts = enabledFormats();
     const pageFmt = (d.page.content_model || fmts[0]) as DocumentFormat;
     setEditFormat(fmts.includes(pageFmt) ? pageFmt : fmts[0]);
@@ -204,6 +224,16 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
         content: editBody(),
         contentModel: chosenFormat,
         summary: editSummary() || "Classic Vector edit",
+        metadata: {
+          description: metaDesc(),
+          audience: metaAudience(),
+          usageContext: metaUsage(),
+          status: metaStatus(),
+          diataxis: metaDiataxis(),
+          docType: metaDocType(),
+          keywords: parseKeywords(metaKeywords()),
+          canonicalDocsUrl: metaCanonicalDocs(),
+        },
       }),
     });
     const out = await res.json();
@@ -257,12 +287,31 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
   return (
     <article class="mw-body">
       <Show when={effectiveData()?.page}>
-        {(p) => (
-          <>
-            <Title>{p().title} — {config().siteName}</Title>
-            <Meta name="description" content={p().summary || `${p().title} on ${config().siteName}`} />
-          </>
-        )}
+        {(p) => {
+          const meta = () => effectiveData()?.metadata || p().metadata || {};
+          const origCredit = () => formatAuthorCredit(parseAuthorCredit(p().orig_author_json) || meta().origAuthor);
+          const lastCredit = () =>
+            formatAuthorCredit(
+              effectiveData()?.latestAuthor ||
+                (effectiveHistory()[0]
+                  ? {
+                      name: effectiveHistory()[0].author_name,
+                      harness: effectiveHistory()[0].agent_harness || undefined,
+                      model: effectiveHistory()[0].agent_model || undefined,
+                    }
+                  : null)
+            );
+          return (
+            <>
+              <Title>{p().title} — {config().siteName}</Title>
+              <Meta name="description" content={meta().description || p().summary || `${p().title} on ${config().siteName}`} />
+              <Show when={meta().audience}><Meta name="dcterms.audience" content={meta().audience} /></Show>
+              <Show when={origCredit()}><Meta name="dcterms.creator" content={origCredit()} /></Show>
+              <Show when={lastCredit()}><Meta name="dcterms.contributor" content={lastCredit()} /></Show>
+              <Show when={meta().keywords?.length}><Meta name="keywords" content={meta().keywords.join(", ")} /></Show>
+            </>
+          );
+        }}
       </Show>
 
       <Show when={!loading() && error()}>
@@ -352,6 +401,50 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
             <div class="mw-sitesub">From {config().siteName}</div>
             <Show when={isReady() && aliases().length > 0}>
               <div class="mw-hatnote">Also known as: {aliases().join(", ")}</div>
+            </Show>
+            <Show when={isReady() && p()!.slug !== "Main_Page" && (() => {
+              const m = effectiveData()?.metadata || p()!.metadata || {};
+              return Boolean(m.audience || m.usageContext || m.status || m.diataxis);
+            })()}>
+              {(() => {
+                const m = effectiveData()?.metadata || p()!.metadata || {};
+                const lastCredit = formatAuthorCredit(
+                  effectiveData()?.latestAuthor ||
+                    (effectiveHistory()[0]
+                      ? {
+                          name: effectiveHistory()[0].author_name,
+                          harness: effectiveHistory()[0].agent_harness || undefined,
+                          model: effectiveHistory()[0].agent_model || undefined,
+                        }
+                      : null)
+                );
+                return (
+                  <>
+                    <section class="mw-page-context-lead" aria-label="Page context">
+                      <Show when={m.status || m.diataxis || m.docType}>
+                        <div class="mw-page-context-badges">
+                          <Show when={m.status}><span class="hybrid-badge hybrid-badge-live">{m.status}</span></Show>
+                          <Show when={m.diataxis}><span class="hybrid-badge hybrid-badge-docs">{m.diataxis}</span></Show>
+                          <Show when={m.docType && m.docType !== m.diataxis}><span class="hybrid-badge hybrid-badge-neutral">{m.docType}</span></Show>
+                        </div>
+                      </Show>
+                      <Show when={m.audience || m.usageContext}>
+                        <dl class="mw-page-context-dl">
+                          <Show when={m.audience}><dt>Audience role</dt><dd>{m.audience}</dd></Show>
+                          <Show when={m.usageContext}><dt>Usage context</dt><dd>{m.usageContext}</dd></Show>
+                        </dl>
+                      </Show>
+                    </section>
+                    <Show when={lastCredit}>
+                      <div class="mw-page-context-byline">
+                        <button type="button" onClick={() => setMode("history")} style={{ background: "none", border: "0", padding: "0", color: "inherit", cursor: "pointer", "text-decoration": "underline" }}>
+                          Last updated {String(p()!.updated_at || "").slice(0, 10)} by {lastCredit}
+                        </button>
+                      </div>
+                    </Show>
+                  </>
+                );
+              })()}
             </Show>
 
             {/* READ MODE */}
@@ -460,7 +553,18 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
                     <span> &middot; Updated {String(effectiveHistory()[0].created_at).slice(0, 16).replace("T", " ")} UTC</span>
                   </Show>
                   <Show when={effectiveHistory()[0]?.author_name}>
-                    <span> by <strong>{effectiveHistory()[0].author_name}</strong></span>
+                    <span> by <strong>{formatAuthorCredit({
+                      name: effectiveHistory()[0].author_name,
+                      harness: effectiveHistory()[0].agent_harness || undefined,
+                      model: effectiveHistory()[0].agent_model || undefined,
+                    })}</strong></span>
+                  </Show>
+                  <Show when={(effectiveData()?.metadata?.keywords || []).length > 0}>
+                    <div style={{ display: "flex", "flex-wrap": "wrap", gap: "0.3rem", "margin-top": "0.35rem" }}>
+                      <For each={effectiveData()?.metadata?.keywords || []}>
+                        {(kw: string) => <span class="mw-keyword-pill">{kw}</span>}
+                      </For>
+                    </div>
                   </Show>
                 </div>
                 <Show when={ego()?.focus}>
@@ -505,6 +609,26 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
                   </Show>
                 </div>
 
+                <Show when={editFormat() !== enabledFormats()[0]}>
+                  <div class="ambox ambox-warning" role="alert" style={{ "margin-bottom": "0.6rem" }}>
+                    <div class="ambox-title">Format mismatch</div>
+                    <p style={{ margin: "0" }}>
+                      This site&rsquo;s preferred format is <strong>{FORMAT_LABELS[enabledFormats()[0]] || enabledFormats()[0]}</strong>, while this article is set to <strong>{FORMAT_LABELS[editFormat()] || editFormat()}</strong>.{" "}
+                      <Show when={editFormat() !== "wikitext"}>
+                        Features may differ across markup formats; page metadata below works across all formats.{" "}
+                      </Show>
+                      <button
+                        type="button"
+                        class="mw-tool-btn"
+                        style={{ "margin-left": "0.35rem" }}
+                        onClick={() => setEditFormat(enabledFormats()[0])}
+                      >
+                        Switch to {FORMAT_LABELS[enabledFormats()[0]] || enabledFormats()[0]}
+                      </button>
+                    </p>
+                  </div>
+                </Show>
+
                 <textarea
                   ref={textareaRef}
                   class="mw-editor-textarea"
@@ -512,6 +636,50 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
                   onInput={(e) => setEditBody(e.currentTarget.value)}
                   readonly={!user()}
                 />
+
+                <details class="mw-editor-page-meta">
+                  <summary>Page metadata (Antora context &amp; attribution)</summary>
+                  <div class="mw-editor-page-meta-grid">
+                    <label class="is-full" style={{ display: "grid", gap: "0.2rem", "font-size": "0.8rem" }}>
+                      <span>Description</span>
+                      <input class="mw-input" value={metaDesc()} onInput={(e) => setMetaDesc(e.currentTarget.value)} />
+                    </label>
+                    <label style={{ display: "grid", gap: "0.2rem", "font-size": "0.8rem" }}>
+                      <span>Audience role</span>
+                      <input class="mw-input" value={metaAudience()} onInput={(e) => setMetaAudience(e.currentTarget.value)} />
+                    </label>
+                    <label style={{ display: "grid", gap: "0.2rem", "font-size": "0.8rem" }}>
+                      <span>Usage context</span>
+                      <input class="mw-input" value={metaUsage()} onInput={(e) => setMetaUsage(e.currentTarget.value)} />
+                    </label>
+                    <label style={{ display: "grid", gap: "0.2rem", "font-size": "0.8rem" }}>
+                      <span>Status</span>
+                      <input class="mw-input" value={metaStatus()} onInput={(e) => setMetaStatus(e.currentTarget.value)} placeholder="living, draft, stable…" />
+                    </label>
+                    <label style={{ display: "grid", gap: "0.2rem", "font-size": "0.8rem" }}>
+                      <span>Di&aacute;taxis</span>
+                      <select class="mw-select" value={metaDiataxis()} onChange={(e) => setMetaDiataxis(e.currentTarget.value)}>
+                        <option value="">Unspecified</option>
+                        <option value="reference">reference</option>
+                        <option value="explanation">explanation</option>
+                        <option value="how-to">how-to</option>
+                        <option value="tutorial">tutorial</option>
+                      </select>
+                    </label>
+                    <label style={{ display: "grid", gap: "0.2rem", "font-size": "0.8rem" }}>
+                      <span>Doc type</span>
+                      <input class="mw-input" value={metaDocType()} onInput={(e) => setMetaDocType(e.currentTarget.value)} />
+                    </label>
+                    <label style={{ display: "grid", gap: "0.2rem", "font-size": "0.8rem" }}>
+                      <span>Keywords (comma-separated)</span>
+                      <input class="mw-input" value={metaKeywords()} onInput={(e) => setMetaKeywords(e.currentTarget.value)} />
+                    </label>
+                    <label class="is-full" style={{ display: "grid", gap: "0.2rem", "font-size": "0.8rem" }}>
+                      <span>Canonical Docs URL</span>
+                      <input class="mw-input" type="url" value={metaCanonicalDocs()} onInput={(e) => setMetaCanonicalDocs(e.currentTarget.value)} />
+                    </label>
+                  </div>
+                </details>
 
                 <div class="mw-editor-meta">
                   <label style={{ flex: "1 1 16rem", display: "flex", "flex-direction": "column", gap: "0.2rem", "font-size": "0.8rem" }}>
@@ -547,7 +715,11 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
                       <li>
                         <span class="hybrid-badge hybrid-badge-neutral">#{r.id}</span>
                         <strong>{String(r.created_at).slice(0, 16).replace("T", " ")} UTC</strong>
-                        <span>&middot; <strong>{r.author_name}</strong></span>
+                        <span>
+                          &middot; <strong>{r.author_name}</strong>
+                          <Show when={r.agent_harness}> <span class="hybrid-badge hybrid-badge-neutral">harness {r.agent_harness}</span></Show>
+                          <Show when={r.agent_model}> <span class="hybrid-badge hybrid-badge-neutral">agent {r.agent_model}</span></Show>
+                        </span>
                         <span class={r.size_delta >= 0 ? "mw-plusminus-pos" : "mw-plusminus-neg"}>
                           ({r.size_delta >= 0 ? `+${r.size_delta}` : r.size_delta})
                         </span>

@@ -10,10 +10,12 @@ import { Input, Select, Textarea } from "../components/ui/input";
 import { EditIcon, FocusIcon, LayersIcon, ShieldCheckIcon } from "../components/ui/icons";
 import { badgeVariantForTier, type EgoEdgeItem, type EgoGraphResponse, type SliceTreeResponse } from "../lib/types";
 import { useSiteConfig } from "../lib/site-config-context.tsx";
+import { formatAuthorCredit, parseAuthorCredit, parseKeywords } from "../../core/metadata.ts";
 import type { DocumentFormat } from "../../core/site-config.ts";
 
 const FORMAT_LABELS: Record<DocumentFormat, string> = {
   markdown: "Markdown",
+  centrmark: "CentrMark (.cmk)",
   wikitext: "Wikitext",
   asciidoc: "AsciiDoc",
   plaintext: "Plain Text",
@@ -69,6 +71,14 @@ export default function ArticlePage(props: { initialData?: any }) {
   const [editFormat, setEditFormat] = createSignal<DocumentFormat>("markdown");
   const [editSummary, setEditSummary] = createSignal("");
   const [saveMsg, setSaveMsg] = createSignal<string | null>(null);
+  const [metaDesc, setMetaDesc] = createSignal("");
+  const [metaAudience, setMetaAudience] = createSignal("");
+  const [metaUsage, setMetaUsage] = createSignal("");
+  const [metaStatus, setMetaStatus] = createSignal("");
+  const [metaDiataxis, setMetaDiataxis] = createSignal("");
+  const [metaDocType, setMetaDocType] = createSignal("");
+  const [metaKeywords, setMetaKeywords] = createSignal("");
+  const [metaCanonicalDocs, setMetaCanonicalDocs] = createSignal("");
 
   // Add claim form
   const [claimText, setClaimText] = createSignal("");
@@ -79,6 +89,15 @@ export default function ArticlePage(props: { initialData?: any }) {
 
   const syncFormFromData = (d: any) => {
     setEditBody(d.page.raw_content || "");
+    const m = d.metadata || d.page?.metadata || {};
+    setMetaDesc(m.description || "");
+    setMetaAudience(m.audience || "");
+    setMetaUsage(m.usageContext || "");
+    setMetaStatus(m.status || "");
+    setMetaDiataxis(m.diataxis || "");
+    setMetaDocType(m.docType || "");
+    setMetaKeywords(Array.isArray(m.keywords) ? m.keywords.join(", ") : "");
+    setMetaCanonicalDocs(m.canonicalDocsUrl || "");
     const fmts = enabledFormats();
     const pageFmt = (d.page.content_model || fmts[0]) as DocumentFormat;
     setEditFormat(fmts.includes(pageFmt) ? pageFmt : fmts[0]);
@@ -168,6 +187,16 @@ export default function ArticlePage(props: { initialData?: any }) {
         content: editBody(),
         contentModel: chosenFormat,
         summary: editSummary() || "Web edit",
+        metadata: {
+          description: metaDesc(),
+          audience: metaAudience(),
+          usageContext: metaUsage(),
+          status: metaStatus(),
+          diataxis: metaDiataxis(),
+          docType: metaDocType(),
+          keywords: parseKeywords(metaKeywords()),
+          canonicalDocsUrl: metaCanonicalDocs(),
+        },
       }),
     });
     const out = await res.json();
@@ -217,32 +246,57 @@ export default function ArticlePage(props: { initialData?: any }) {
   return (
     <div class="mswiki-container py-8">
       <Show when={effectiveData()?.page}>
-        {(p) => (
-          <>
-            <Title>{p().title} — {config().siteName}</Title>
-            <Meta name="description" content={p().summary || `${p().title} on ${config().siteName}`} />
-            <Script type="application/ld+json">
-              {JSON.stringify({
-                "@context": "https://schema.org",
-                "@graph": [
-                  {
-                    "@type": "TechArticle",
-                    headline: p().title,
-                    description: p().summary || `${p().title} on ${config().siteName}`,
-                    dateModified: p().updated_at || undefined,
-                  },
-                  {
-                    "@type": "BreadcrumbList",
-                    itemListElement: [
-                      { "@type": "ListItem", position: 1, name: config().siteName, item: "/" },
-                      { "@type": "ListItem", position: 2, name: p().title, item: `/wiki/${encodeURIComponent(p().slug)}` },
-                    ],
-                  },
-                ],
-              })}
-            </Script>
-          </>
-        )}
+        {(p) => {
+          const meta = () => effectiveData()?.metadata || p().metadata || {};
+          const origCreditObj = () => parseAuthorCredit(p().orig_author_json) || meta().origAuthor;
+          const origCredit = () => formatAuthorCredit(origCreditObj());
+          const lastCreditObj = () =>
+            effectiveData()?.latestAuthor ||
+            (effectiveHistory()[0]
+              ? {
+                  name: effectiveHistory()[0].author_name,
+                  harness: effectiveHistory()[0].agent_harness || undefined,
+                  model: effectiveHistory()[0].agent_model || undefined,
+                }
+              : null);
+          const lastCredit = () => formatAuthorCredit(lastCreditObj());
+          const desc = () => meta().description || p().summary || `${p().title} on ${config().siteName}`;
+          return (
+            <>
+              <Title>{p().title} — {config().siteName}</Title>
+              <Meta name="description" content={desc()} />
+              <Show when={meta().audience}><Meta name="dcterms.audience" content={meta().audience} /></Show>
+              <Show when={origCredit()}><Meta name="dcterms.creator" content={origCredit()} /></Show>
+              <Show when={lastCredit()}><Meta name="dcterms.contributor" content={lastCredit()} /></Show>
+              <Show when={meta().keywords?.length}><Meta name="keywords" content={meta().keywords.join(", ")} /></Show>
+              <Script type="application/ld+json">
+                {JSON.stringify({
+                  "@context": "https://schema.org",
+                  "@graph": [
+                    {
+                      "@type": "TechArticle",
+                      headline: p().title,
+                      description: desc(),
+                      dateCreated: p().orig_created_at || p().created_at || undefined,
+                      dateModified: p().updated_at || undefined,
+                      ...(origCreditObj()?.name ? { author: { "@type": "Person", name: origCreditObj()!.name } } : {}),
+                      ...(lastCreditObj()?.name ? { contributor: { "@type": "Person", name: lastCreditObj()!.name } } : {}),
+                      ...(meta().keywords?.length ? { keywords: meta().keywords.join(", ") } : {}),
+                      ...(meta().audience ? { audience: { "@type": "Audience", audienceType: meta().audience } } : {}),
+                    },
+                    {
+                      "@type": "BreadcrumbList",
+                      itemListElement: [
+                        { "@type": "ListItem", position: 1, name: config().siteName, item: "/" },
+                        { "@type": "ListItem", position: 2, name: p().title, item: `/wiki/${encodeURIComponent(p().slug)}` },
+                      ],
+                    },
+                  ],
+                })}
+              </Script>
+            </>
+          );
+        }}
       </Show>
 
       <Show when={!loading() && error()}>
@@ -375,6 +429,31 @@ export default function ArticlePage(props: { initialData?: any }) {
                   <h1 class="text-3xl font-bold tracking-tight text-[var(--ink-primary)]">{p()!.title}</h1>
                   <Show when={p()!.summary}>
                     <p class="text-sm text-[var(--ink-secondary)] leading-relaxed">{p()!.summary}</p>
+                  </Show>
+                  <Show when={(() => {
+                    const m = effectiveData()?.metadata || p()!.metadata || {};
+                    return p()!.slug !== "Main_Page" && Boolean(m.audience || m.usageContext || m.status || m.diataxis);
+                  })()}>
+                    {(() => {
+                      const m = effectiveData()?.metadata || p()!.metadata || {};
+                      return (
+                        <section class="mw-page-context-lead" aria-label="Page context">
+                          <Show when={m.status || m.diataxis || m.docType}>
+                            <div class="flex flex-wrap gap-1.5 mb-2">
+                              <Show when={m.status}><Badge variant="verified">{m.status}</Badge></Show>
+                              <Show when={m.diataxis}><Badge variant="outline">{m.diataxis}</Badge></Show>
+                              <Show when={m.docType && m.docType !== m.diataxis}><Badge variant="outline">{m.docType}</Badge></Show>
+                            </div>
+                          </Show>
+                          <Show when={m.audience || m.usageContext}>
+                            <dl class="mw-page-context-dl">
+                              <Show when={m.audience}><dt>Audience role</dt><dd>{m.audience}</dd></Show>
+                              <Show when={m.usageContext}><dt>Usage context</dt><dd>{m.usageContext}</dd></Show>
+                            </dl>
+                          </Show>
+                        </section>
+                      );
+                    })()}
                   </Show>
                 </Show>
                 <Show when={isReady() && aliases().length > 0}>
@@ -515,11 +594,38 @@ export default function ArticlePage(props: { initialData?: any }) {
                             </Select>
                           </label>
                         </Show>
+                        <Show when={editFormat() !== enabledFormats()[0]}>
+                          <div class="rounded-[var(--radius-control)] border border-[var(--accent-advisory)]/45 bg-[var(--accent-advisory-soft)] px-3 py-2 text-xs" role="alert">
+                            <strong>Format mismatch:</strong> Preferred format is <strong>{FORMAT_LABELS[enabledFormats()[0]] || enabledFormats()[0]}</strong>, while this article uses <strong>{FORMAT_LABELS[editFormat()] || editFormat()}</strong>. Page metadata below works across all formats.{" "}
+                            <button type="button" class="underline font-medium" onClick={() => setEditFormat(enabledFormats()[0])}>
+                              Switch to {FORMAT_LABELS[enabledFormats()[0]] || enabledFormats()[0]}
+                            </button>
+                          </div>
+                        </Show>
                         <Textarea
                           class="font-mono text-xs min-h-[22rem]"
                           value={editBody()}
                           onInput={(e) => setEditBody(e.currentTarget.value)}
                         />
+                        <details class="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/40 px-3 py-2 text-xs">
+                          <summary class="cursor-pointer font-semibold">Page metadata (Antora context &amp; attribution)</summary>
+                          <div class="mt-2.5 grid gap-2 sm:grid-cols-2">
+                            <Input class="sm:col-span-2" placeholder="Description" value={metaDesc()} onInput={(e) => setMetaDesc(e.currentTarget.value)} />
+                            <Input placeholder="Audience role" value={metaAudience()} onInput={(e) => setMetaAudience(e.currentTarget.value)} />
+                            <Input placeholder="Usage context" value={metaUsage()} onInput={(e) => setMetaUsage(e.currentTarget.value)} />
+                            <Input placeholder="Status (living, draft, stable…)" value={metaStatus()} onInput={(e) => setMetaStatus(e.currentTarget.value)} />
+                            <Select value={metaDiataxis()} onChange={(e) => setMetaDiataxis(e.currentTarget.value)}>
+                              <option value="">Diátaxis (unspecified)</option>
+                              <option value="reference">reference</option>
+                              <option value="explanation">explanation</option>
+                              <option value="how-to">how-to</option>
+                              <option value="tutorial">tutorial</option>
+                            </Select>
+                            <Input placeholder="Doc type" value={metaDocType()} onInput={(e) => setMetaDocType(e.currentTarget.value)} />
+                            <Input placeholder="Keywords (comma-separated)" value={metaKeywords()} onInput={(e) => setMetaKeywords(e.currentTarget.value)} />
+                            <Input class="sm:col-span-2" placeholder="Canonical Docs URL" value={metaCanonicalDocs()} onInput={(e) => setMetaCanonicalDocs(e.currentTarget.value)} />
+                          </div>
+                        </details>
                         <div class="flex flex-col sm:flex-row gap-2">
                           <Input
                             placeholder="Edit summary (e.g., Clarify failover behavior)"
@@ -555,7 +661,11 @@ export default function ArticlePage(props: { initialData?: any }) {
                               {(r: any) => (
                                 <tr class="border-t border-[var(--border-subtle)]">
                                   <td class="p-2.5 font-mono">#{r.id}</td>
-                                  <td class="p-2.5">{r.author_name}</td>
+                                  <td class="p-2.5">
+                                    {r.author_name}
+                                    <Show when={r.agent_harness}><span class="ml-1 text-[0.68rem] text-[var(--ink-muted)]">harness {r.agent_harness}</span></Show>
+                                    <Show when={r.agent_model}><span class="ml-1 text-[0.68rem] text-[var(--ink-muted)]">agent {r.agent_model}</span></Show>
+                                  </td>
                                   <td class="p-2.5">{r.summary}</td>
                                   <td class="p-2.5 font-mono">{r.size_delta >= 0 ? `+${r.size_delta}` : r.size_delta}</td>
                                   <td class="p-2.5 text-[var(--ink-muted)]">{String(r.created_at).slice(0, 16).replace("T", " ")}</td>

@@ -187,6 +187,7 @@ function extForFormat(format: string | null | undefined): string {
   const fmt = String(format || "markdown").toLowerCase();
   if (fmt === "wikitext") return "wiki";
   if (fmt === "asciidoc") return "adoc";
+  if (fmt === "centrmark") return "cmk";
   if (fmt === "plaintext") return "txt";
   return "md";
 }
@@ -490,6 +491,23 @@ export function buildWikiSnapshot(db: DatabaseSync, siteName: string): WikiSnaps
       `categories: ${JSON.stringify(cats)}`,
       `updatedAt: ${JSON.stringify(String(p.updated_at || ""))}`,
     ];
+    if (p.description) fmLines.push(`description: ${JSON.stringify(String(p.description))}`);
+    if (p.audience) fmLines.push(`audience: ${JSON.stringify(String(p.audience))}`);
+    if (p.usage_context) fmLines.push(`usageContext: ${JSON.stringify(String(p.usage_context))}`);
+    if (p.status) fmLines.push(`status: ${JSON.stringify(String(p.status))}`);
+    if (p.diataxis) fmLines.push(`diataxis: ${JSON.stringify(String(p.diataxis))}`);
+    if (p.doc_type) fmLines.push(`docType: ${JSON.stringify(String(p.doc_type))}`);
+    if (p.keywords_json && p.keywords_json !== "[]") {
+      try {
+        const kws = JSON.parse(String(p.keywords_json));
+        if (Array.isArray(kws) && kws.length) fmLines.push(`keywords: ${JSON.stringify(kws)}`);
+      } catch {
+        // ignore invalid json
+      }
+    }
+    if (p.orig_author_json) fmLines.push(`origAuthor: ${JSON.stringify(String(p.orig_author_json))}`);
+    if (p.orig_created_at) fmLines.push(`origCreatedAt: ${JSON.stringify(String(p.orig_created_at))}`);
+    if (p.canonical_docs_url) fmLines.push(`canonicalDocsUrl: ${JSON.stringify(String(p.canonical_docs_url))}`);
     if (linkedNode) {
       fmLines.push(`nodeKey: ${JSON.stringify(linkedNode.nodeKey)}`);
       fmLines.push(`entityKind: ${JSON.stringify(linkedNode.entityKind)}`);

@@ -109,7 +109,7 @@ export const CONFIG_FIELD_REGISTRY: ConfigFieldSpec[] = [
       const clean = sanitizeEnabledFormats(val);
       return clean
         ? { ok: true, value: clean }
-        : { ok: false, reason: "Expected a non-empty list of supported formats (markdown, wikitext, asciidoc, plaintext)." };
+        : { ok: false, reason: "Expected a non-empty list of supported formats (markdown, wikitext, asciidoc, centrmark, plaintext)." };
     },
   },
   {

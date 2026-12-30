@@ -1547,6 +1547,33 @@
   }
 }
 
+.gw-classic-root .mw-page-context-lead {
+  margin: 0.65rem 0 0.45rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--border-color-muted);
+  border-left: 3px solid var(--border-color-progressive);
+  border-radius: 4px;
+  background: var(--background-color-neutral-subtle);
+  font-size: 0.87rem;
+  line-height: 1.45;
+}
+.gw-classic-root .mw-page-context-badges { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.4rem; }
+.gw-classic-root .mw-page-context-dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.2rem 0.85rem; }
+.gw-classic-root .mw-page-context-dl dt { font-weight: 600; color: var(--color-subtle); white-space: nowrap; }
+.gw-classic-root .mw-page-context-dl dd { margin: 0; color: var(--color-base); }
+.gw-classic-root .mw-page-context-byline { margin: 0.25rem 0 0.85rem; font-size: 0.84rem; color: var(--color-subtle); }
+.gw-classic-root .mw-keyword-pill { display: inline-flex; align-items: center; padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px solid var(--border-color-subtle); background: var(--background-color-base); color: var(--color-link); font-size: 0.76rem; }
+.gw-classic-root .mw-editor-page-meta { margin: 0.65rem 0 0; border: 1px solid var(--border-color-subtle); border-radius: 6px; background: var(--background-color-neutral-subtle); padding: 0.55rem 0.85rem; }
+.gw-classic-root .mw-editor-page-meta summary { cursor: pointer; font-size: 0.86rem; font-weight: 600; }
+.gw-classic-root .mw-editor-page-meta-grid { margin-top: 0.65rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem 0.75rem; }
+.gw-classic-root .mw-editor-page-meta-grid .is-full { grid-column: 1 / -1; }
+.gw-classic-root .cmk-blockquote { margin: 0.85rem 0; padding: 0.6rem 1rem; border-left: 3px solid var(--border-color-progressive); background: var(--background-color-neutral-subtle); }
+.gw-classic-root .cmk-tabs { border: 1px solid var(--border-color-subtle); border-radius: 6px; overflow: hidden; margin: 0.85rem 0; }
+.gw-classic-root .cmk-tab { padding: 0.65rem 0.9rem; border-top: 1px solid var(--border-color-muted); }
+.gw-classic-root .cmk-tab:first-child { border-top: 0; }
+.gw-classic-root .cmk-badge { display: inline-flex; align-items: center; padding: 0.08rem 0.45rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: var(--background-color-progressive-subtle); border: 1px solid var(--border-color-subtle); }
+.gw-classic-root .cmk-mention { font-weight: 600; color: var(--color-link); }
+
 .gw-ui-switcher {
   view-transition-name: gw-ui-switcher;
 }

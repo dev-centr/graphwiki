@@ -9,6 +9,7 @@ import {
 } from "../src/core/config-digest.ts";
 import { DEFAULT_SITE_CONFIG } from "../src/core/site-config.ts";
 import { createGraphWikiApi } from "../src/core/api.ts";
+import { buildWikiSnapshot } from "../src/core/backups.ts";
 import { renderWikiMarkup } from "../src/core/render.ts";
 import { openGraphWikiDb } from "../src/core/schema.ts";
 import { seedDemoDatabase } from "../src/core/seed-demo.ts";
@@ -702,5 +703,98 @@ test("Multi-provider backups expose all 9 providers, reject raw secrets, build d
     delete process.env.BACKUP_DROPBOX_ACCESS_TOKEN;
     delete process.env.BACKUP_BOX_ACCESS_TOKEN;
     delete process.env.BACKUP_GDRIVE_ACCESS_TOKEN;
+  }
+});
+
+test("CentrMark rendering, page-context metadata parity, origAuthor immutability, and .cmk backups", async () => {
+  const db = openGraphWikiDb(":memory:");
+  seedDemoDatabase(db);
+  process.env.GRAPHWIKI_API_TOKEN = "test-cmk-admin";
+  try {
+    const api = createGraphWikiApi({ db, baseConfig: { siteName: "Graph Wiki Demo" } });
+    const headers = { Authorization: "Bearer test-cmk-admin", "Content-Type": "application/json" };
+
+    // Enable centrmark alongside markdown (markdown stays preferred at index 0)
+    const cfgRes = await api(
+      new Request("http://demo.test/api/v1/site/config", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ enabledFormats: ["markdown", "centrmark"] }),
+      })
+    );
+    assert.equal(cfgRes.status, 200);
+    assert.deepEqual((await cfgRes.json()).config.enabledFormats, ["markdown", "centrmark"]);
+
+    const cmkSrc = `---
+description "CentrMark parity article"
+audience "Wiki maintainers"
+usage_context "Verifying shared GraphWiki metadata"
+status "living"
+keywords "cmk-parity", "centrmark"
+author {
+  name "Ryan Johnson"
+  harness "antigravity"
+  model "gemini-3.5"
+}
+---
+::: warning [title="Note"]
+Keep metadata format-agnostic.
+:::
+
+Hello @badge[color="green"](v1) and [[Blue_Whale | Blue Whale]].`;
+
+    const put1 = await api(
+      new Request("http://demo.test/api/v1/pages/CMK_Parity_Test", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({
+          title: "CMK Parity Test",
+          content: cmkSrc,
+          contentModel: "centrmark",
+          harness: "antigravity",
+          model: "gemini-3.5",
+        }),
+      })
+    );
+    assert.equal(put1.status, 201);
+
+    // Second edit attempts to overwrite origAuthor -> preserved!
+    const put2 = await api(
+      new Request("http://demo.test/api/v1/pages/CMK_Parity_Test", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({
+          title: "CMK Parity Test",
+          content: cmkSrc + "\n\nUpdated line.",
+          contentModel: "centrmark",
+          harness: "cursor",
+          model: "claude-4.5",
+          metadata: { origAuthor: { name: "Someone Else" } },
+        }),
+      })
+    );
+    assert.equal(put2.status, 200);
+
+    const got = await (await api(new Request("http://demo.test/api/v1/pages/CMK_Parity_Test"))).json();
+    assert.equal(got.page.content_model, "centrmark");
+    assert.equal(got.metadata.audience, "Wiki maintainers");
+    assert.equal(got.metadata.origAuthor.name, "Ryan Johnson");
+    assert.equal(got.metadata.origAuthor.harness, "antigravity");
+    assert.equal(got.latestAuthor.harness, "cursor");
+    assert.equal(got.latestAuthor.model, "claude-4.5");
+    assert.ok(got.page.rendered_html.includes("cmk-admonition-warning"));
+    assert.ok(got.page.rendered_html.includes("cmk-badge"));
+
+    // Keyword FTS5 search hit
+    const search = await (await api(new Request("http://demo.test/api/v1/search?q=cmk-parity"))).json();
+    assert.ok(search.results.some((r) => r.slug === "CMK_Parity_Test"));
+
+    // Backup snapshot uses .cmk extension and preserves metadata in frontmatter
+    const snap = buildWikiSnapshot(db, { siteName: "Graph Wiki Demo" });
+    const cmkFile = snap.files.find((f) => f.path === "articles/CMK_Parity_Test.cmk");
+    assert.ok(cmkFile);
+    assert.ok(cmkFile.content.includes('audience: "Wiki maintainers"'));
+  } finally {
+    delete process.env.GRAPHWIKI_API_TOKEN;
   }
 });
