@@ -560,3 +560,106 @@ test("Admins can define custom relationship views in slice_definitions via API",
     delete process.env.GRAPHWIKI_API_TOKEN;
   }
 });
+
+test("Multi-provider backups expose all 9 providers, reject raw secrets, build destinations, and run uploads/snapshots", async () => {
+  const db = openGraphWikiDb(":memory:");
+  seedDemoDatabase(db);
+  process.env.GRAPHWIKI_API_TOKEN = "test-backup-admin";
+  process.env.BACKUP_DROPBOX_ACCESS_TOKEN = "mock-dropbox-token";
+  process.env.BACKUP_BOX_ACCESS_TOKEN = "mock-box-token";
+  process.env.BACKUP_GDRIVE_ACCESS_TOKEN = "mock-gdrive-token";
+
+  const uploadedUrls = [];
+  const mockFetch = async (input) => {
+    uploadedUrls.push(typeof input === "string" ? input : input.url);
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+
+  try {
+    const api = createGraphWikiApi({ db, baseConfig: { siteName: "Ocean Wiki" }, fetchImpl: mockFetch });
+    const headers = { Authorization: "Bearer test-backup-admin", "Content-Type": "application/json" };
+
+    // 1. Provider catalog includes all 9 required providers
+    const provRes = await (await api(new Request("http://ocean.test/api/v1/backups/providers"))).json();
+    const ids = provRes.providers.map((p) => p.id);
+    for (const reqId of ["github", "gitlab", "bitbucket", "forgejo", "custom_vcs", "aws_ec2", "google_drive", "dropbox", "box"]) {
+      assert.ok(ids.includes(reqId), `Missing provider ${reqId}`);
+    }
+
+    // 2. Reject raw secret pasted into credentialEnvVar
+    const badSecret = await api(
+      new Request("http://ocean.test/api/v1/backups/targets", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          provider: "github",
+          config: { owner: "my-org", repo: "wiki-backup" },
+          credentialEnvVar: "ghp_superSecretToken12345",
+        }),
+      })
+    );
+    assert.equal(badSecret.status, 400);
+
+    // 3. GitHub, Forgejo, EC2, Google Drive, Dropbox, Box.com targets auto-build destinations
+    const cases = [
+      { provider: "github", slug: "gh-main", config: { owner: "dev-centr", repo: "ocean-backup", branch: "main" }, expectDest: "https://github.com/dev-centr/ocean-backup.git" },
+      { provider: "forgejo", slug: "fj-main", config: { host: "codeberg.org", owner: "ryan", repo: "ocean-mirror" }, expectDest: "https://codeberg.org/ryan/ocean-mirror.git" },
+      { provider: "aws_ec2", slug: "ec2-main", config: { host: "ec2.example.org", sshUser: "ubuntu", remotePath: "/backups/wiki" }, expectDest: "ubuntu@ec2.example.org:/backups/wiki" },
+      { provider: "google_drive", slug: "gd-main", config: { folderId: "folder123" }, expectDest: "gdrive://folder/folder123" },
+      { provider: "dropbox", slug: "dbx-main", config: { remotePath: "/Apps/GraphWiki/backups" }, expectDest: "dropbox:///Apps/GraphWiki/backups" },
+      { provider: "box", slug: "box-main", config: { folderId: "9988" }, expectDest: "box://folder/9988" },
+    ];
+    for (const c of cases) {
+      const res = await api(
+        new Request("http://ocean.test/api/v1/backups/targets", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ provider: c.provider, slug: c.slug, config: c.config }),
+        })
+      );
+      assert.equal(res.status, 201, `Failed saving ${c.provider}`);
+      const json = await res.json();
+      assert.equal(json.target.destination, c.expectDest);
+    }
+
+    // 4. Dry-run snapshot verifies all Ocean Wiki articles, revisions, and SHA-256
+    const dryRun = await (
+      await api(
+        new Request("http://ocean.test/api/v1/backups/targets/gh-main/run", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ dryRun: true }),
+        })
+      )
+    ).json();
+    assert.equal(dryRun.run.status, "dry_run");
+    assert.ok(dryRun.run.fileCount >= 25);
+    assert.match(dryRun.run.checksumSha256, /^[a-f0-9]{64}$/);
+
+    // 5. Live mocked uploads succeed for Dropbox, Box.com, and Google Drive
+    for (const slug of ["dbx-main", "box-main", "gd-main"]) {
+      const runRes = await (
+        await api(
+          new Request(`http://ocean.test/api/v1/backups/targets/${slug}/run`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ dryRun: false }),
+          })
+        )
+      ).json();
+      assert.equal(runRes.run.status, "ok", `Expected ok for ${slug}: ${runRes.run.message}`);
+    }
+    assert.ok(uploadedUrls.some((u) => u.includes("dropboxapi.com")));
+    assert.ok(uploadedUrls.some((u) => u.includes("upload.box.com")));
+    assert.ok(uploadedUrls.some((u) => u.includes("googleapis.com/upload/drive")));
+
+    // 6. Remove target cleanly
+    const delRes = await api(new Request("http://ocean.test/api/v1/backups/targets/gh-main", { method: "DELETE", headers }));
+    assert.equal(delRes.status, 200);
+  } finally {
+    delete process.env.GRAPHWIKI_API_TOKEN;
+    delete process.env.BACKUP_DROPBOX_ACCESS_TOKEN;
+    delete process.env.BACKUP_BOX_ACCESS_TOKEN;
+    delete process.env.BACKUP_GDRIVE_ACCESS_TOKEN;
+  }
+});

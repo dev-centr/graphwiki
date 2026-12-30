@@ -13,4 +13,5 @@ export * from "./auth.js";
 export * from "./oauth.js";
 export * from "./render.js";
 export * from "./api.js";
+export * from "./backups.js";
 export * from "./seed-demo.js";

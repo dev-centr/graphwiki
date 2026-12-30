@@ -364,6 +364,38 @@ CREATE TABLE IF NOT EXISTS daily_featured_articles (
   page_id INTEGER NOT NULL,
   selected_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
+
+CREATE TABLE IF NOT EXISTS backup_targets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL UNIQUE,
+  provider TEXT NOT NULL,
+  category TEXT NOT NULL,
+  vcs_engine TEXT NOT NULL DEFAULT 'git',
+  label TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  schedule TEXT NOT NULL DEFAULT 'daily',
+  config_json TEXT NOT NULL DEFAULT '{}',
+  credential_env_var TEXT NOT NULL DEFAULT '',
+  last_run_at TEXT,
+  last_status TEXT NOT NULL DEFAULT 'never',
+  last_summary TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS idx_backup_targets_provider ON backup_targets(provider);
+
+CREATE TABLE IF NOT EXISTS backup_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  target_id INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  format TEXT NOT NULL DEFAULT 'plain_text_bundle',
+  file_count INTEGER NOT NULL DEFAULT 0,
+  byte_size INTEGER NOT NULL DEFAULT 0,
+  checksum_sha256 TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS idx_backup_runs_target ON backup_runs(target_id, id DESC);
 `;
 
 export function openGraphWikiDb(explicitPath?: string): DatabaseSync {

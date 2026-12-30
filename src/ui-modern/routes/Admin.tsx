@@ -2,6 +2,7 @@ import { Meta, Title } from "@solidjs/meta";
 import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 import type { DocumentFormat, IconPreset, UiSkin } from "../../core/site-config.ts";
 import { useAuth } from "../components/AppShell.tsx";
+import { BackupAdminWorkbench } from "../components/BackupAdminWorkbench.tsx";
 import { FederationAdminWorkbench } from "../components/FederationAdminWorkbench.tsx";
 import { PipelineWorkbench } from "../components/PipelineWorkbench.tsx";
 import { BrandMark } from "../components/ui/brand-mark.tsx";
@@ -19,7 +20,7 @@ const FORMAT_OPTIONS: Array<{ value: DocumentFormat; label: string; hint: string
   { value: "plaintext", label: "Plain Text", hint: "Unformatted text notes" },
 ];
 
-type AdminTab = "setup" | "appearance" | "pipeline" | "inbox";
+type AdminTab = "setup" | "appearance" | "backups" | "pipeline" | "inbox";
 
 const ICON_PRESETS: Array<{ value: IconPreset; label: string }> = [
   { value: "graph-constellation", label: "Graph Constellation (Neutral)" },
@@ -129,7 +130,7 @@ export default function AdminPage() {
   onSettled(() => {
     if (typeof window !== "undefined") {
       const q = new URLSearchParams(window.location.search).get("tab");
-      if (q === "inbox" || q === "pipeline" || q === "setup" || q === "appearance") {
+      if (q === "inbox" || q === "pipeline" || q === "setup" || q === "appearance" || q === "backups") {
         setTab(q);
       } else {
         setTab(isRealAdmin() ? "setup" : "appearance");
@@ -362,6 +363,7 @@ export default function AdminPage() {
 
   const tabs: Array<{ id: AdminTab; label: string; show: boolean }> = [
     { id: "appearance", label: "Appearance & Config Digest", show: true },
+    { id: "backups", label: "Backups", show: canConfigure() },
     { id: "setup", label: "Setup & Discovery", show: canConfigure() },
     { id: "pipeline", label: "Seeding Pipeline", show: canConfigure() },
     { id: "inbox", label: "Federation & Inbox", show: canConfigure() },
@@ -828,6 +830,10 @@ export default function AdminPage() {
               </div>
             </Card>
           </div>
+        </Show>
+
+        <Show when={tab() === "backups" && canConfigure()}>
+          <BackupAdminWorkbench isDemoSandbox={isDemoAdmin()} />
         </Show>
 
         <Show when={tab() === "pipeline" && canConfigure()}>

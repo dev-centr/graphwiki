@@ -13,4 +13,5 @@ export * from "./auth.ts";
 export * from "./oauth.ts";
 export * from "./render.ts";
 export * from "./api.ts";
+export * from "./backups.ts";
 export * from "./seed-demo.ts";

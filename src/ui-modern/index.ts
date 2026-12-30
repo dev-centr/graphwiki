@@ -14,6 +14,7 @@ export { default as ExplorePage } from "./routes/Explore.tsx";
 export { default as ArticlePage } from "./routes/Article.tsx";
 export { default as FederationPage } from "./routes/Federation.tsx";
 export { FederationAdminWorkbench } from "./components/FederationAdminWorkbench.tsx";
+export { BackupAdminWorkbench } from "./components/BackupAdminWorkbench.tsx";
 export { default as PipelinePage } from "./routes/Pipeline.tsx";
 export { PipelineWorkbench } from "./components/PipelineWorkbench.tsx";
 export { AotdRevealCurtain } from "../ui-shared/AotdRevealCurtain.tsx";

@@ -16,9 +16,18 @@ import {
 } from "@dev-centr/graphwiki/ui-modern";
 import { ThemeCompareSlider } from "./components/ThemeCompareSlider";
 
-type MarketingTab = "overview" | "demos" | "extensions" | "pipeline" | "architecture" | "federation";
+type MarketingTab = "overview" | "demos" | "extensions" | "backups" | "pipeline" | "architecture" | "federation";
 
-const FEATURES = [
+interface FeatureCardItem {
+  eyebrow: string;
+  title: string;
+  body: string;
+  icon: typeof LayersIcon;
+  actionLabel?: string;
+  actionTab?: MarketingTab;
+}
+
+const FEATURES: FeatureCardItem[] = [
   {
     eyebrow: "Graph-based model",
     title: "Connect articles in complex ways.",
@@ -38,10 +47,77 @@ const FEATURES = [
     icon: GlobeIcon,
   },
   {
-    eyebrow: "Backup with Git",
-    title: "Back up your whole wiki to Git",
-    body: "Save your articles and revision history straight to Git — or other version control systems like Mercurial or Jujutsu — so you always have a plain-text backup you own and can restore or move anywhere.",
+    eyebrow: "Backup with Git & EC2",
+    title: "Back up to Git, EC2, or Cloud Drives",
+    body: "Save your articles and full history to GitHub, GitLab, Bitbucket, Forgejo, Mercurial, Jujutsu, AWS EC2, Google Drive, Dropbox, or Box.com — plain-text backups you always own.",
     icon: ShieldCheckIcon,
+    actionLabel: "See supported backup providers →",
+    actionTab: "backups",
+  },
+];
+
+const BACKUP_SNAPSHOT_LAYOUT = `graphwiki-snapshot/
+├── manifest.json              # counts, timestamp, SHA-256 checksum
+├── articles/
+│   ├── Blue_Whale.md          # YAML frontmatter + article body
+│   └── Great_Barrier_Reef.md
+├── history/
+│   └── Blue_Whale.revisions.json
+├── graph/
+│   ├── nodes.json
+│   ├── edges.json
+│   └── slices.json            # custom relationship views
+└── federation/
+    └── connections.json       # partners, friends, subscriptions, subscribers`;
+
+const VCS_PROVIDERS = [
+  {
+    name: "GitHub",
+    engines: "Git · Jujutsu",
+    setup: "Enter owner, repository, and branch — GraphWiki builds the HTTPS remote URL automatically.",
+    env: "BACKUP_GITHUB_TOKEN",
+  },
+  {
+    name: "GitLab",
+    engines: "Git · Jujutsu",
+    setup: "Supports GitLab.com and self-hosted GitLab hosts with namespace, project, and branch fields.",
+    env: "BACKUP_GITLAB_TOKEN",
+  },
+  {
+    name: "Bitbucket",
+    engines: "Git · Mercurial · Jujutsu",
+    setup: "Preset for Bitbucket Cloud workspaces with selectable VCS engine and branch/bookmark.",
+    env: "BACKUP_BITBUCKET_TOKEN",
+  },
+  {
+    name: "Forgejo / Gitea",
+    engines: "Git · Jujutsu",
+    setup: "Built-in self-hosted preset for Forgejo, Gitea, and Codeberg instances.",
+    env: "BACKUP_FORGEJO_TOKEN",
+  },
+  {
+    name: "Custom VCS Remote",
+    engines: "Git · Mercurial · Jujutsu",
+    setup: "Paste any Git, hg, or jj remote URL — ideal for private servers or bare repos.",
+    env: "BACKUP_VCS_TOKEN",
+  },
+];
+
+const CLOUD_DRIVE_PROVIDERS = [
+  {
+    name: "Google Drive",
+    setup: "Target any folder ID (or root) and upload timestamped plain-text snapshot bundles via OAuth.",
+    env: "BACKUP_GDRIVE_ACCESS_TOKEN",
+  },
+  {
+    name: "Dropbox",
+    setup: "Push plain-text archives straight to /Apps/GraphWiki/backups (even if you're not a fan of Dropbox).",
+    env: "BACKUP_DROPBOX_ACCESS_TOKEN",
+  },
+  {
+    name: "Box.com",
+    setup: "Upload verified snapshot bundles directly into a Box.com folder ID via standard API token.",
+    env: "BACKUP_BOX_ACCESS_TOKEN",
   },
 ];
 
@@ -140,7 +216,7 @@ export default function App(props: { demoUrl: string }) {
     if (typeof document !== "undefined") {
       setDark(document.documentElement.classList.contains("dark"));
       const q = new URLSearchParams(window.location.search).get("tab");
-      if (q === "overview" || q === "demos" || q === "extensions" || q === "pipeline" || q === "architecture" || q === "federation") {
+      if (q === "overview" || q === "demos" || q === "extensions" || q === "backups" || q === "pipeline" || q === "architecture" || q === "federation") {
         setTab(q);
       }
     }
@@ -170,6 +246,7 @@ export default function App(props: { demoUrl: string }) {
     { id: "overview", label: "Overview" },
     { id: "demos", label: "Demos" },
     { id: "extensions", label: "Extensions" },
+    { id: "backups", label: "Backups" },
     { id: "pipeline", label: "Seeding Pipeline" },
     { id: "architecture", label: "Architecture" },
     { id: "federation", label: "Federation v1.1" },
@@ -310,13 +387,22 @@ export default function App(props: { demoUrl: string }) {
                 {(f) => {
                   const Icon = f.icon;
                   return (
-                    <Card class="p-6 space-y-2.5">
-                      <div class="eyebrow inline-flex items-center gap-1.5">
-                        <Icon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-                        {f.eyebrow}
+                    <Card class="p-6 flex flex-col justify-between gap-4">
+                      <div class="space-y-2.5">
+                        <div class="eyebrow inline-flex items-center gap-1.5">
+                          <Icon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                          {f.eyebrow}
+                        </div>
+                        <h3 class="text-lg font-semibold tracking-tight">{f.title}</h3>
+                        <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">{f.body}</p>
                       </div>
-                      <h3 class="text-lg font-semibold tracking-tight">{f.title}</h3>
-                      <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">{f.body}</p>
+                      <Show when={f.actionLabel && f.actionTab}>
+                        <div>
+                          <Button variant="outline" size="sm" onClick={() => selectTab(f.actionTab!)}>
+                            {f.actionLabel}
+                          </Button>
+                        </div>
+                      </Show>
                     </Card>
                   );
                 }}
@@ -632,6 +718,116 @@ export default function App(props: { demoUrl: string }) {
               <div class="eyebrow">Extension Contract</div>
               <pre class="overflow-x-auto rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-4 text-xs leading-relaxed">
                 <code>{EXTENSION_INTERFACE_SNIPPET}</code>
+              </pre>
+            </Card>
+          </div>
+        </Show>
+
+        {/* BACKUPS DETAILS PAGE */}
+        <Show when={tab() === "backups"}>
+          <div class="mswiki-container py-10 sm:py-14 space-y-8">
+            <div class="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
+              <div class="max-w-3xl space-y-2">
+                <div class="eyebrow inline-flex items-center gap-1.5">
+                  <ShieldCheckIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
+                  Backups &amp; Portability
+                </div>
+                <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">
+                  Plain-text backups to Git, EC2, and cloud drives
+                </h1>
+                <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  Every article, revision history, graph relationship view, and federation connection exports as readable
+                  plain text with a SHA-256 manifest. Pick a 1-click provider preset inside <code>/admin</code> and
+                  reference credentials strictly by environment variable name — zero secrets stored in the database.
+                </p>
+              </div>
+              <a href={`${props.demoUrl}/admin?tab=backups`} target="_blank" rel="noopener noreferrer" class="no-underline shrink-0">
+                <Button variant="verified" size="sm">
+                  Open Backup Configurator in Demo Admin ↗
+                </Button>
+              </a>
+            </div>
+
+            {/* Section 1: VCS Providers */}
+            <section class="space-y-4">
+              <div class="space-y-1">
+                <h2 class="text-xl font-bold tracking-tight">Version Control Providers (Git, Mercurial &amp; Jujutsu)</h2>
+                <p class="text-sm text-[var(--ink-secondary)]">
+                  Built-in presets remove boilerplate — fill in owner, repository, and branch and GraphWiki constructs the remote URL and push plan automatically.
+                </p>
+              </div>
+              <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <For each={VCS_PROVIDERS}>
+                  {(p) => (
+                    <Card class="p-5 flex flex-col justify-between gap-3">
+                      <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                          <h3 class="text-base font-semibold">{p.name}</h3>
+                          <Badge variant="outline">{p.engines}</Badge>
+                        </div>
+                        <p class="text-xs leading-relaxed text-[var(--ink-secondary)]">{p.setup}</p>
+                      </div>
+                      <code class="text-[0.68rem] text-[var(--ink-muted)] truncate">{p.env}</code>
+                    </Card>
+                  )}
+                </For>
+              </div>
+            </section>
+
+            {/* Section 2: AWS EC2 */}
+            <section class="space-y-4">
+              <Card class="p-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-[var(--accent-primary)]/35">
+                <div class="max-w-2xl space-y-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <Badge variant="default">Server &amp; Compute</Badge>
+                    <Badge variant="outline">SSH / rsync</Badge>
+                  </div>
+                  <h2 class="text-xl font-bold tracking-tight">AWS EC2 Backup Target</h2>
+                  <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                    Push verified plain-text snapshot bundles straight to an <strong>AWS EC2</strong> host or EBS-backed
+                    backup volume using SSH + <code>rsync</code>. Configure host/IP, SSH user, port, remote path, and
+                    schedule (hourly, daily, weekly, or manual) while keeping the private key path in{" "}
+                    <code>BACKUP_EC2_SSH_KEY_PATH</code>.
+                  </p>
+                </div>
+                <a href={`${props.demoUrl}/admin?tab=backups`} target="_blank" rel="noopener noreferrer" class="no-underline shrink-0">
+                  <Button variant="secondary" size="sm">Preview EC2 Preset ↗</Button>
+                </a>
+              </Card>
+            </section>
+
+            {/* Section 3: Cloud Storage Drives */}
+            <section class="space-y-4">
+              <div class="space-y-1">
+                <h2 class="text-xl font-bold tracking-tight">Cloud Storage Drives</h2>
+                <p class="text-sm text-[var(--ink-secondary)]">
+                  Automated direct HTTP uploads of plain-text snapshot archives using standard OAuth or developer API tokens.
+                </p>
+              </div>
+              <div class="grid gap-4 sm:grid-cols-3">
+                <For each={CLOUD_DRIVE_PROVIDERS}>
+                  {(d) => (
+                    <Card class="p-5 flex flex-col justify-between gap-3">
+                      <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                          <h3 class="text-base font-semibold">{d.name}</h3>
+                          <Badge variant="outline">Cloud Drive</Badge>
+                        </div>
+                        <p class="text-xs leading-relaxed text-[var(--ink-secondary)]">{d.setup}</p>
+                      </div>
+                      <code class="text-[0.68rem] text-[var(--ink-muted)] truncate">{d.env}</code>
+                    </Card>
+                  )}
+                </For>
+              </div>
+            </section>
+
+            {/* Snapshot Format Layout */}
+            <Card class="p-6 space-y-3">
+              <div class="eyebrow">Portable Snapshot Format</div>
+              <h2 class="text-lg font-bold tracking-tight">Everything saved in plain text</h2>
+              <pre class="overflow-x-auto rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-4 text-xs leading-relaxed">
+                <code>{BACKUP_SNAPSHOT_LAYOUT}</code>
               </pre>
             </Card>
           </div>

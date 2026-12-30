@@ -1,4 +1,5 @@
 import { buildSessionCookie, clearSessionCookie, consumePasswordResetToken, createPasswordResetToken, createSession, hashPassword, resolveAuth, verifyPassword, } from "./auth.js";
+import { BackupService, buildWikiSnapshot } from "./backups.js";
 import { analyzeConfigDigestImport, CONFIG_SCHEMA_VERSION, ENGINE_VERSION, signConfigDigest, } from "./config-digest.js";
 import { buildDemoCookie, clearDemoCookie, DemoOverlayStore, readDemoCookie, } from "./demo-overlay.js";
 import { APPROVAL_CAPABILITIES, FederationService, PERMISSIONLESS_CAPABILITIES } from "./federation.js";
@@ -74,6 +75,7 @@ export function createGraphWikiApi(defaults) {
         }
         const db = overrideOpts?.db ?? getDb();
         const graph = new GraphRepository(db);
+        const backups = new BackupService(db);
         const notifier = new AdminNotifier(db, overrideOpts?.fetchImpl ?? defaults?.fetchImpl);
         const fed = new FederationService(db, notifier);
         const auth = resolveAuth(req, db);
@@ -817,6 +819,72 @@ export function createGraphWikiApi(defaults) {
                 const status = err instanceof OAuthSignupError ? err.status : 500;
                 return json({ error: err instanceof Error ? err.message : "Failed to complete OAuth signup." }, status);
             }
+        }
+        // --- Backups (VCS, AWS EC2, Google Drive, Dropbox, Box.com) ---
+        if (path === "/api/v1/backups/providers" && method === "GET") {
+            return json({ providers: backups.listProviders() }, 200, {
+                "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
+            });
+        }
+        if (path === "/api/v1/backups/targets" && method === "GET") {
+            const canView = auth.role === "admin" || (instanceConfig.demoMode && Boolean(demoSession));
+            if (!canView)
+                return json({ error: "Admin or Demo Admin session required." }, 403);
+            return json({
+                providers: backups.listProviders(),
+                targets: auth.role === "admin" ? backups.listTargets() : [],
+            });
+        }
+        if (path === "/api/v1/backups/targets" && method === "POST") {
+            if (auth.role !== "admin")
+                return json({ error: "Admin sign-in required." }, 403);
+            const body = (await req.json().catch(() => ({})));
+            try {
+                const target = backups.upsertTarget({
+                    slug: body.slug ? String(body.slug) : undefined,
+                    provider: String(body.provider || ""),
+                    vcsEngine: body.vcsEngine ? String(body.vcsEngine) : undefined,
+                    label: body.label ? String(body.label) : undefined,
+                    enabled: body.enabled !== undefined ? Boolean(body.enabled) : true,
+                    schedule: body.schedule ? String(body.schedule) : undefined,
+                    config: body.config && typeof body.config === "object" ? body.config : {},
+                    credentialEnvVar: body.credentialEnvVar !== undefined ? String(body.credentialEnvVar) : undefined,
+                });
+                return json({ ok: true, target }, 201);
+            }
+            catch (err) {
+                return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+            }
+        }
+        const backupRunMatch = path.match(/^\/api\/v1\/backups\/targets\/([^/]+)\/run$/);
+        if (backupRunMatch && method === "POST") {
+            if (auth.role !== "admin")
+                return json({ error: "Admin sign-in required." }, 403);
+            const body = (await req.json().catch(() => ({})));
+            try {
+                const result = await backups.runTarget(decodeURIComponent(backupRunMatch[1]), {
+                    siteName,
+                    dryRun: Boolean(body.dryRun),
+                    fetchImpl: overrideOpts?.fetchImpl ?? defaults?.fetchImpl,
+                });
+                return json({ ok: true, ...result });
+            }
+            catch (err) {
+                return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+            }
+        }
+        const backupDelMatch = path.match(/^\/api\/v1\/backups\/targets\/([^/]+)$/);
+        if (backupDelMatch && method === "DELETE") {
+            if (auth.role !== "admin")
+                return json({ error: "Admin sign-in required." }, 403);
+            const ok = backups.deleteTarget(decodeURIComponent(backupDelMatch[1]));
+            return ok ? json({ ok: true }) : json({ error: "Backup target not found." }, 404);
+        }
+        if (path === "/api/v1/backups/snapshot" && method === "GET") {
+            const canExport = auth.role === "admin" || (instanceConfig.demoMode && Boolean(demoSession));
+            if (!canExport)
+                return json({ error: "Admin or Demo Admin session required." }, 403);
+            return json({ ok: true, snapshot: buildWikiSnapshot(db, siteName) });
         }
         return json({ error: "Not found." }, 404);
     };

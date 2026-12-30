@@ -80,6 +80,10 @@
       "types": "./dist/core/api.d.ts",
       "default": "./dist/core/api.js"
     },
+    "./backups": {
+      "types": "./dist/core/backups.d.ts",
+      "default": "./dist/core/backups.js"
+    },
     "./ui-modern": "./src/ui-modern/index.ts",
     "./ui-modern/styles.css": "./src/ui-modern/styles/app.css",
     "./ui-modern/design-system.css": "./src/ui-modern/styles/design-system.css",
