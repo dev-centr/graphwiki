@@ -66,6 +66,11 @@
   --hero-search-base: #004b87;
   --hero-search-base-hover: #003e70;
 
+  /* --- GraphWiki pentagon brand mark plate (Light — slightly lighter cool slate) --- */
+  --gw-mark-bg-top: #3e4b5e;
+  --gw-mark-bg-bottom: #2a3444;
+  --gw-mark-rim: rgba(255, 255, 255, 0.22);
+
   /* --- Radii, Motion & Elevation --- */
   --radius-panel: 1.125rem;
   --radius-card: 0.875rem;
@@ -147,6 +152,11 @@
 
   --accent-advisory: #fbbf24;
   --accent-advisory-soft: rgba(251, 191, 36, 0.14);
+
+  /* --- GraphWiki pentagon brand mark plate (Dark) --- */
+  --gw-mark-bg-top: #222936;
+  --gw-mark-bg-bottom: #141820;
+  --gw-mark-rim: rgba(255, 255, 255, 0.14);
 
   --accent-danger: #f87171;
   --accent-danger-soft: rgba(248, 113, 113, 0.14);

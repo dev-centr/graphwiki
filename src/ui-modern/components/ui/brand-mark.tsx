@@ -20,12 +20,22 @@ export function BrandMark(props: {
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" class={props.class ?? "h-7 w-7 shrink-0"} aria-hidden="true">
           <defs>
             <linearGradient id={gradId()} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#1f242d" />
-              <stop offset="100%" stop-color="#141820" />
+              <stop offset="0%" stop-color="#3e4b5e" style={{ "stop-color": "var(--gw-mark-bg-top, #3e4b5e)" }} />
+              <stop offset="100%" stop-color="#2a3444" style={{ "stop-color": "var(--gw-mark-bg-bottom, #2a3444)" }} />
             </linearGradient>
           </defs>
-          <rect width="32" height="32" rx="8" fill={`url(#${gradId()})`} />
-          <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1" />
+          <path
+            d="M 6.5 5.6 L 17.0 2.6 Q 20.6 1.5 22.8 4.6 L 28.4 12.6 Q 30.6 15.7 28.4 18.8 L 22.4 27.4 Q 20.2 30.5 16.5 29.5 L 6.3 26.9 Q 2.6 25.9 2.6 22.1 L 2.8 10.4 Q 2.8 6.6 6.5 5.6 Z"
+            fill={`url(#${gradId()})`}
+          />
+          <path
+            d="M 6.5 5.6 L 17.0 2.6 Q 20.6 1.5 22.8 4.6 L 28.4 12.6 Q 30.6 15.7 28.4 18.8 L 22.4 27.4 Q 20.2 30.5 16.5 29.5 L 6.3 26.9 Q 2.6 25.9 2.6 22.1 L 2.8 10.4 Q 2.8 6.6 6.5 5.6 Z"
+            transform="translate(16 16) scale(0.96) translate(-16 -16)"
+            fill="none"
+            stroke="rgba(255, 255, 255, 0.22)"
+            style={{ stroke: "var(--gw-mark-rim, rgba(255, 255, 255, 0.22))" }}
+            stroke-width="1"
+          />
           <g stroke="#cbd5e1" stroke-opacity="0.8" stroke-width="1.8" stroke-linecap="round" fill="none">
             <line x1="18.8" y1="6.8" x2="8.6" y2="11.2" />
             <line x1="8.6" y1="11.2" x2="8.4" y2="21.8" />
