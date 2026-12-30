@@ -14,6 +14,7 @@ import {
   SunIcon,
   TerminalIcon,
 } from "@dev-centr/graphwiki/ui-modern";
+import { ThemeCompareSlider } from "./components/ThemeCompareSlider";
 
 type MarketingTab = "overview" | "demos" | "extensions" | "pipeline" | "architecture" | "federation";
 
@@ -366,13 +367,11 @@ export default function App(props: { demoUrl: string }) {
 
             <div class="grid gap-6 md:grid-cols-2">
               <Card class="overflow-hidden flex flex-col">
-                <div class="aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
-                  <img
-                    src="/previews/theme-modern.png"
-                    alt="Modern Fluent GraphWiki web interface screenshot"
-                    class="h-full w-full object-cover object-top"
-                  />
-                </div>
+                <ThemeCompareSlider
+                  lightSrc="/previews/theme-modern.png"
+                  darkSrc="/previews/theme-modern-dark.png"
+                  alt="Modern Fluent Ocean Wiki web interface"
+                />
                 <div class="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div class="space-y-1.5">
                     <div class="flex items-center justify-between gap-2">
@@ -393,13 +392,11 @@ export default function App(props: { demoUrl: string }) {
               </Card>
 
               <Card class="overflow-hidden flex flex-col">
-                <div class="aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
-                  <img
-                    src="/previews/theme-classic.png"
-                    alt="Classic Vector 2022 GraphWiki web interface screenshot"
-                    class="h-full w-full object-cover object-top"
-                  />
-                </div>
+                <ThemeCompareSlider
+                  lightSrc="/previews/theme-classic.png"
+                  darkSrc="/previews/theme-classic-dark.png"
+                  alt="Classic Vector 2022 Ocean Wiki web interface"
+                />
                 <div class="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div class="space-y-1.5">
                     <div class="flex items-center justify-between gap-2">
@@ -463,13 +460,11 @@ export default function App(props: { demoUrl: string }) {
             <div class="grid gap-6 lg:grid-cols-3">
               {/* Modern Fluent Demo */}
               <Card class="overflow-hidden flex flex-col">
-                <div class="aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
-                  <img
-                    src="/previews/theme-modern.png"
-                    alt="Modern Fluent Ocean Wiki live demo preview"
-                    class="h-full w-full object-cover object-top"
-                  />
-                </div>
+                <ThemeCompareSlider
+                  lightSrc="/previews/theme-modern.png"
+                  darkSrc="/previews/theme-modern-dark.png"
+                  alt="Modern Fluent Ocean Wiki live demo"
+                />
                 <div class="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
@@ -488,13 +483,11 @@ export default function App(props: { demoUrl: string }) {
 
               {/* Classic Vector Demo */}
               <Card class="overflow-hidden flex flex-col">
-                <div class="aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
-                  <img
-                    src="/previews/theme-classic.png"
-                    alt="Classic Vector 2022 Ocean Wiki live demo preview"
-                    class="h-full w-full object-cover object-top"
-                  />
-                </div>
+                <ThemeCompareSlider
+                  lightSrc="/previews/theme-classic.png"
+                  darkSrc="/previews/theme-classic-dark.png"
+                  alt="Classic Vector 2022 Ocean Wiki live demo"
+                />
                 <div class="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
@@ -531,7 +524,7 @@ export default function App(props: { demoUrl: string }) {
                     style={{ "clip-path": "polygon(100% 0, 100% 100%, 0 100%)" }}
                   >
                     <img
-                      src="/previews/theme-classic.png"
+                      src={dark() ? "/previews/theme-classic-dark.png" : "/previews/theme-classic.png"}
                       alt="GraphWiki preview"
                       class="h-full w-full object-cover object-center"
                     />
