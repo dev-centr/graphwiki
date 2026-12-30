@@ -57,13 +57,17 @@ const FEATURES: FeatureCardItem[] = [
 ];
 
 const BACKUP_SNAPSHOT_LAYOUT = `graphwiki-snapshot/
-├── manifest.json              # counts, timestamp, SHA-256 checksum
+├── manifest.json              # counts, versions, SHA-256 checksum
+├── schema/
+│   ├── schema.sql             # full SQLite DDL schema
+│   └── model.json             # entity kinds, relationship types, custom views
 ├── articles/
-│   ├── Blue_Whale.md          # YAML frontmatter + article body
+│   ├── Blue_Whale.md          # YAML frontmatter + joined relationships + body
 │   └── Great_Barrier_Reef.md
 ├── history/
 │   └── Blue_Whale.revisions.json
 ├── graph/
+│   ├── relationships.json     # portable key-based relationships (no integer IDs)
 │   ├── nodes.json
 │   ├── edges.json
 │   └── slices.json            # custom relationship views

@@ -653,7 +653,48 @@ test("Multi-provider backups expose all 9 providers, reject raw secrets, build d
     assert.ok(uploadedUrls.some((u) => u.includes("upload.box.com")));
     assert.ok(uploadedUrls.some((u) => u.includes("googleapis.com/upload/drive")));
 
-    // 6. Remove target cleanly
+    // 6. Snapshot exports schema DDL, declarative model, key-based relationships, and joined article frontmatter
+    const snapJson = await (await api(new Request("http://ocean.test/api/v1/backups/snapshot", { headers }))).json();
+    const byPath = new Map(snapJson.snapshot.files.map((f) => [f.path, f.content]));
+
+    assert.ok(byPath.has("schema/schema.sql"));
+    const schemaSql = byPath.get("schema/schema.sql");
+    assert.ok(schemaSql.includes("CREATE TABLE pages"));
+    assert.ok(schemaSql.includes("CREATE TABLE graph_nodes"));
+    assert.ok(schemaSql.includes("CREATE TABLE graph_edges"));
+    assert.ok(schemaSql.includes("CREATE TABLE slice_definitions"));
+    assert.ok(schemaSql.includes("CREATE TABLE backup_targets"));
+
+    assert.ok(byPath.has("schema/model.json"));
+    const model = JSON.parse(byPath.get("schema/model.json"));
+    assert.ok(model.entityKinds.includes("species"));
+    assert.ok(model.relationshipTypes.includes("preys_on"));
+    assert.ok(model.relationshipTypes.includes("symbiotic_with"));
+    assert.ok(model.slices.some((s) => s.slug === "food_web"));
+
+    assert.ok(byPath.has("graph/relationships.json"));
+    const rels = JSON.parse(byPath.get("graph/relationships.json"));
+    assert.ok(
+      rels.some(
+        (r) =>
+          r.fromNodeKey === "species:orca" &&
+          r.type === "preys_on" &&
+          r.toNodeKey === "species:blue-whale"
+      )
+    );
+
+    const whaleMd = byPath.get("articles/Blue_Whale.md");
+    assert.ok(whaleMd);
+    assert.ok(whaleMd.includes('nodeKey: "species:blue-whale"'));
+    assert.ok(whaleMd.includes("relationships:"));
+    assert.ok(whaleMd.includes('targetNodeKey: "species:orca"'));
+    assert.ok(whaleMd.includes('type: "preys_on"'));
+
+    const manifest = JSON.parse(byPath.get("manifest.json"));
+    assert.equal(manifest.includesSchema, true);
+    assert.equal(manifest.relationshipCount, rels.length);
+
+    // 7. Remove target cleanly
     const delRes = await api(new Request("http://ocean.test/api/v1/backups/targets/gh-main", { method: "DELETE", headers }));
     assert.equal(delRes.status, 200);
   } finally {

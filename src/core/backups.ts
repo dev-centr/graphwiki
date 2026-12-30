@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { CONFIG_SCHEMA_VERSION, ENGINE_VERSION } from "./config-digest.ts";
+import { GRAPHWIKI_SCHEMA_SQL } from "./schema.ts";
 
 export type BackupProviderId =
   | "github"
@@ -296,6 +298,106 @@ export function buildWikiSnapshot(db: DatabaseSync, siteName: string): WikiSnaps
   const peers = db
     .prepare("SELECT slug, display_name, base_url, prefix, status FROM federated_peers ORDER BY slug ASC")
     .all() as any[];
+  const coreModelRow = db
+    .prepare("SELECT value FROM wiki_settings WHERE key = 'core_model_version'")
+    .get() as { value: string } | undefined;
+  const coreModelVersion = coreModelRow?.value || "1.0.0";
+
+  const pageById = new Map<number, any>();
+  for (const p of pages) pageById.set(Number(p.id), p);
+
+  const nodeById = new Map<number, { nodeKey: string; entityKind: string; pageId: number | null; pageSlug: string | null; pageTitle: string | null; displayName: string }>();
+  const nodeByPageId = new Map<number, { id: number; nodeKey: string; entityKind: string; displayName: string }>();
+  const entityKindSet = new Set<string>();
+  for (const n of nodes) {
+    const id = Number(n.id);
+    const pageId = n.page_id != null ? Number(n.page_id) : null;
+    const linkedPage = pageId != null ? pageById.get(pageId) : undefined;
+    const nodeKey = String(n.node_key);
+    const entityKind = String(n.entity_kind || "concept");
+    entityKindSet.add(entityKind);
+    nodeById.set(id, {
+      nodeKey,
+      entityKind,
+      pageId,
+      pageSlug: linkedPage ? String(linkedPage.slug) : null,
+      pageTitle: linkedPage ? String(linkedPage.title) : null,
+      displayName: String(n.display_name || nodeKey),
+    });
+    if (pageId != null && !nodeByPageId.has(pageId)) {
+      nodeByPageId.set(pageId, { id, nodeKey, entityKind, displayName: String(n.display_name || nodeKey) });
+    }
+  }
+
+  const relationshipTypeSet = new Set<string>();
+  const portableRelationships: Array<{
+    fromNodeKey: string;
+    fromSlug: string | null;
+    fromTitle: string;
+    type: string;
+    toNodeKey: string;
+    toSlug: string | null;
+    toTitle: string;
+    directionality: string;
+    rootEligible: boolean;
+    label: string;
+    weight: number;
+  }> = [];
+  const relationshipsByNodeKey = new Map<
+    string,
+    Array<{
+      direction: "outbound" | "inbound";
+      type: string;
+      targetNodeKey: string;
+      targetSlug: string | null;
+      targetTitle: string;
+      label?: string;
+    }>
+  >();
+
+  for (const e of edges) {
+    const from = nodeById.get(Number(e.from_node_id));
+    const to = nodeById.get(Number(e.to_node_id));
+    if (!from || !to) continue;
+    const type = String(e.edge_type);
+    const label = String(e.label || "");
+    relationshipTypeSet.add(type);
+    portableRelationships.push({
+      fromNodeKey: from.nodeKey,
+      fromSlug: from.pageSlug,
+      fromTitle: from.pageTitle || from.displayName,
+      type,
+      toNodeKey: to.nodeKey,
+      toSlug: to.pageSlug,
+      toTitle: to.pageTitle || to.displayName,
+      directionality: e.directionality === "bidirectional" ? "bidirectional" : "directed",
+      rootEligible: Boolean(e.root_eligible),
+      label,
+      weight: Number(e.weight || 0),
+    });
+
+    const outList = relationshipsByNodeKey.get(from.nodeKey) ?? [];
+    outList.push({
+      direction: "outbound",
+      type,
+      targetNodeKey: to.nodeKey,
+      targetSlug: to.pageSlug,
+      targetTitle: to.pageTitle || to.displayName,
+      ...(label ? { label } : {}),
+    });
+    relationshipsByNodeKey.set(from.nodeKey, outList);
+
+    const inList = relationshipsByNodeKey.get(to.nodeKey) ?? [];
+    inList.push({
+      direction: "inbound",
+      type,
+      targetNodeKey: from.nodeKey,
+      targetSlug: from.pageSlug,
+      targetTitle: from.pageTitle || from.displayName,
+      ...(label ? { label } : {}),
+    });
+    relationshipsByNodeKey.set(to.nodeKey, inList);
+  }
 
   const revsByPage = new Map<number, any[]>();
   for (const r of revisions) {
@@ -312,7 +414,58 @@ export function buildWikiSnapshot(db: DatabaseSync, siteName: string): WikiSnaps
     revsByPage.set(pid, list);
   }
 
+  const generatedAt = new Date().toISOString();
   const files: Array<{ path: string; content: string }> = [];
+
+  // Schema DDL & declarative graph model
+  const ddlRows = db
+    .prepare("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY type, name")
+    .all() as Array<{ type: string; name: string; sql: string }>;
+  const ddlBody =
+    ddlRows.length > 0
+      ? ddlRows.map((r) => `${r.sql.replace(/;\s*$/, "")};`).join("\n\n")
+      : GRAPHWIKI_SCHEMA_SQL.trim();
+  files.push({
+    path: "schema/schema.sql",
+    content: `-- GraphWiki SQLite schema snapshot\n-- engineVersion: ${ENGINE_VERSION}\n-- schemaVersion: ${CONFIG_SCHEMA_VERSION}\n-- coreModelVersion: ${coreModelVersion}\n-- generatedAt: ${generatedAt}\n\n${ddlBody}\n`,
+  });
+
+  const normalizedSlices = slices.map((s) => ({
+    slug: String(s.slug),
+    name: String(s.name),
+    description: String(s.description || ""),
+    edgeTypes: (() => {
+      try {
+        return JSON.parse(s.edge_types_json || "[]");
+      } catch {
+        return [];
+      }
+    })(),
+    rootKinds: (() => {
+      try {
+        return JSON.parse(s.root_kinds_json || "[]");
+      } catch {
+        return [];
+      }
+    })(),
+    includeContextual: Boolean(s.include_contextual),
+    sortOrder: Number(s.sort_order || 0),
+  }));
+  files.push({
+    path: "schema/model.json",
+    content: JSON.stringify(
+      {
+        engineVersion: ENGINE_VERSION,
+        schemaVersion: CONFIG_SCHEMA_VERSION,
+        coreModelVersion,
+        entityKinds: Array.from(entityKindSet).sort(),
+        relationshipTypes: Array.from(relationshipTypeSet).sort(),
+        slices: normalizedSlices,
+      },
+      null,
+      2
+    ),
+  });
 
   for (const p of pages) {
     const slug = String(p.slug);
@@ -326,7 +479,9 @@ export function buildWikiSnapshot(db: DatabaseSync, siteName: string): WikiSnaps
         return [];
       }
     })();
-    const frontmatter = [
+    const linkedNode = nodeByPageId.get(Number(p.id));
+    const joinedRels = linkedNode ? (relationshipsByNodeKey.get(linkedNode.nodeKey) ?? []) : [];
+    const fmLines = [
       "---",
       `slug: ${JSON.stringify(slug)}`,
       `title: ${JSON.stringify(String(p.title))}`,
@@ -334,12 +489,26 @@ export function buildWikiSnapshot(db: DatabaseSync, siteName: string): WikiSnaps
       `summary: ${JSON.stringify(String(p.summary || ""))}`,
       `categories: ${JSON.stringify(cats)}`,
       `updatedAt: ${JSON.stringify(String(p.updated_at || ""))}`,
-      "---",
-      "",
-    ].join("\n");
+    ];
+    if (linkedNode) {
+      fmLines.push(`nodeKey: ${JSON.stringify(linkedNode.nodeKey)}`);
+      fmLines.push(`entityKind: ${JSON.stringify(linkedNode.entityKind)}`);
+    }
+    if (joinedRels.length > 0) {
+      fmLines.push("relationships:");
+      for (const rel of joinedRels) {
+        fmLines.push(`  - direction: ${JSON.stringify(rel.direction)}`);
+        fmLines.push(`    type: ${JSON.stringify(rel.type)}`);
+        fmLines.push(`    targetNodeKey: ${JSON.stringify(rel.targetNodeKey)}`);
+        if (rel.targetSlug) fmLines.push(`    targetSlug: ${JSON.stringify(rel.targetSlug)}`);
+        fmLines.push(`    targetTitle: ${JSON.stringify(rel.targetTitle)}`);
+        if (rel.label) fmLines.push(`    label: ${JSON.stringify(rel.label)}`);
+      }
+    }
+    fmLines.push("---", "");
     files.push({
       path: `articles/${slug}.${ext}`,
-      content: `${frontmatter}${latest?.rawContent ?? String(p.plain_text || "")}\n`,
+      content: `${fmLines.join("\n")}${latest?.rawContent ?? String(p.plain_text || "")}\n`,
     });
     files.push({
       path: `history/${slug}.revisions.json`,
@@ -356,6 +525,10 @@ export function buildWikiSnapshot(db: DatabaseSync, siteName: string): WikiSnaps
     content: JSON.stringify(edges, null, 2),
   });
   files.push({
+    path: "graph/relationships.json",
+    content: JSON.stringify(portableRelationships, null, 2),
+  });
+  files.push({
     path: "graph/slices.json",
     content: JSON.stringify(slices, null, 2),
   });
@@ -364,19 +537,23 @@ export function buildWikiSnapshot(db: DatabaseSync, siteName: string): WikiSnaps
     content: JSON.stringify({ peers, subscriptions, subscribers }, null, 2),
   });
 
-  const generatedAt = new Date().toISOString();
   files.push({
     path: "manifest.json",
     content: JSON.stringify(
       {
         format: "graphwiki-plain-text-snapshot",
         version: 1,
+        engineVersion: ENGINE_VERSION,
+        schemaVersion: CONFIG_SCHEMA_VERSION,
+        coreModelVersion,
+        includesSchema: true,
         siteName,
         generatedAt,
         pageCount: pages.length,
         revisionCount: revisions.length,
         nodeCount: nodes.length,
         edgeCount: edges.length,
+        relationshipCount: portableRelationships.length,
         sliceCount: slices.length,
       },
       null,
