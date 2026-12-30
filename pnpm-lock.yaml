@@ -17,9 +17,6 @@ importers:
       '@fontsource/ibm-plex-sans':
         specifier: ^5.2.7
         version: 5.3.1
-      '@hci-nerdz/cult-ui-solid':
-        specifier: github:HCI-Nerdz/cult-ui-solid
-        version: https://codeload.github.com/HCI-Nerdz/cult-ui-solid/tar.gz/be79f51590951e8ff0181fb084d50d947e8058da(@kobalte/core@2.2.0(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
       '@kobalte/core':
         specifier: ^2.1.2
         version: 2.2.0(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
@@ -48,6 +45,9 @@ importers:
       '@babel/core':
         specifier: ^7.29.0
         version: 7.29.21
+      '@hci-nerdz/cult-ui-solid':
+        specifier: github:HCI-Nerdz/cult-ui-solid
+        version: https://codeload.github.com/HCI-Nerdz/cult-ui-solid/tar.gz/be79f51590951e8ff0181fb084d50d947e8058da(@kobalte/core@2.2.0(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6))(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
       '@solidjs/babel-plugin':
         specifier: ^2.0.0
         version: 2.0.5(@babel/core@7.29.21)

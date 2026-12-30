@@ -12,21 +12,21 @@
     "node": ">=24"
   },
   "exports": {
-    ".": "./src/core/index.ts",
-    "./core": "./src/core/index.ts",
-    "./db-adapter": "./src/core/db-adapter.ts",
-    "./site-config": "./src/core/site-config.ts",
-    "./config-digest": "./src/core/config-digest.ts",
-    "./demo-overlay": "./src/core/demo-overlay.ts",
-    "./extensions": "./src/core/extensions.ts",
-    "./schema": "./src/core/schema.ts",
-    "./graph": "./src/core/graph.ts",
-    "./federation": "./src/core/federation.ts",
-    "./feeds": "./src/core/feeds.ts",
-    "./notifier": "./src/core/notifier.ts",
-    "./auth": "./src/core/auth.ts",
-    "./render": "./src/core/render.ts",
-    "./api": "./src/core/api.ts",
+    ".": { "types": "./dist/core/index.d.ts", "default": "./dist/core/index.js" },
+    "./core": { "types": "./dist/core/index.d.ts", "default": "./dist/core/index.js" },
+    "./db-adapter": { "types": "./dist/core/db-adapter.d.ts", "default": "./dist/core/db-adapter.js" },
+    "./site-config": { "types": "./dist/core/site-config.d.ts", "default": "./dist/core/site-config.js" },
+    "./config-digest": { "types": "./dist/core/config-digest.d.ts", "default": "./dist/core/config-digest.js" },
+    "./demo-overlay": { "types": "./dist/core/demo-overlay.d.ts", "default": "./dist/core/demo-overlay.js" },
+    "./extensions": { "types": "./dist/core/extensions.d.ts", "default": "./dist/core/extensions.js" },
+    "./schema": { "types": "./dist/core/schema.d.ts", "default": "./dist/core/schema.js" },
+    "./graph": { "types": "./dist/core/graph.d.ts", "default": "./dist/core/graph.js" },
+    "./federation": { "types": "./dist/core/federation.d.ts", "default": "./dist/core/federation.js" },
+    "./feeds": { "types": "./dist/core/feeds.d.ts", "default": "./dist/core/feeds.js" },
+    "./notifier": { "types": "./dist/core/notifier.d.ts", "default": "./dist/core/notifier.js" },
+    "./auth": { "types": "./dist/core/auth.d.ts", "default": "./dist/core/auth.js" },
+    "./render": { "types": "./dist/core/render.d.ts", "default": "./dist/core/render.js" },
+    "./api": { "types": "./dist/core/api.d.ts", "default": "./dist/core/api.js" },
     "./ui-modern": "./src/ui-modern/index.ts",
     "./ui-modern/styles.css": "./src/ui-modern/styles/app.css",
     "./ui-modern/design-system.css": "./src/ui-modern/styles/design-system.css",
@@ -34,6 +34,7 @@
     "./styles.css": "./src/ui-modern/styles/app.css"
   },
   "files": [
+    "dist/core",
     "src",
     "assets",
     "DESIGN.md",
@@ -43,9 +44,10 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test \"tests/**/*.test.mjs\"",
+    "build:core": "tsc -p tsconfig.core.json",
     "build:demo": "pnpm --filter @dev-centr/graphwiki-demo build",
     "build:marketing": "pnpm --filter @dev-centr/graphwiki-marketing build",
-    "build": "pnpm build:demo && pnpm build:marketing"
+    "build": "pnpm build:core && pnpm build:demo && pnpm build:marketing"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.2.8",

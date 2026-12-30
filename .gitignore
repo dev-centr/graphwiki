@@ -23,12 +23,16 @@
 !tests/**
 !apps/
 !apps/**
+!dist/
+!dist/core/
+!dist/core/**
 
 # Ignore builds, deps, local state, secrets
 node_modules/
 **/node_modules/
-dist/
-**/dist/
+dist/*
+!dist/core/
+apps/*/dist/
 .local-data/
 **/.local-data/
 .env
