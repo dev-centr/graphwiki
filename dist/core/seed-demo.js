@@ -191,11 +191,33 @@ const DEMO_EDGES = [
     ["src:ocean-catalog", "impl:giant-squid", "documents", 1],
     ["src:ocean-catalog", "cloud:hydrothermal-vents", "documents", 1],
 ];
+/** Idempotent marine-themed sample cross-wiki links showing Friend Wiki, Subscribed To, and Subscriber buckets. */
+function seedDemoFederationConnections(db) {
+    const subCount = db.prepare("SELECT COUNT(*) AS c FROM federation_subscriptions").get().c;
+    const inboundCount = db.prepare("SELECT COUNT(*) AS c FROM federation_subscribers").get().c;
+    if (subCount > 0 || inboundCount > 0)
+        return;
+    const now = new Date().toISOString();
+    const insSub = db.prepare(`INSERT OR IGNORE INTO federation_subscriptions
+     (slug, display_name, base_url, prefix, listing_kind, show_in_footer, capabilities_json, uuid_map_url, changes_url, feed_url, webhook_secret, webhook_registered, entry_count, last_synced_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 'related', 1, '["uuid_map_crosslink","public_feed_watch","related_footer"]', ?, ?, ?, '', 0, ?, ?, ?, ?)`);
+    insSub.run("deepsea", "Deep-Sea Ecology Atlas", "https://deepsea-atlas.example.org", "deepsea", "https://deepsea-atlas.example.org/api/v1/federation/uuid-map", "https://deepsea-atlas.example.org/api/v1/federation/uuid-map/changes", "https://deepsea-atlas.example.org/feeds/uuid-map.atom", 42, now, now, now);
+    insSub.run("acoustics", "Pelagic Acoustics Index", "https://pelagic-acoustics.example.org", "acoustics", "https://pelagic-acoustics.example.org/api/v1/federation/uuid-map", "https://pelagic-acoustics.example.org/api/v1/federation/uuid-map/changes", "https://pelagic-acoustics.example.org/feeds/uuid-map.atom", 19, now, now, now);
+    const insInbound = db.prepare(`INSERT OR IGNORE INTO federation_subscribers
+     (base_url, display_name, prefix, descriptor_url, status, first_notified_at, last_notified_at)
+     VALUES (?, ?, ?, ?, 'active', ?, ?)`);
+    insInbound.run("https://deepsea-atlas.example.org", "Deep-Sea Ecology Atlas", "deepsea", "https://deepsea-atlas.example.org/.well-known/wiki-federation.json", now, now);
+    insInbound.run("https://tidepool-notes.example.org", "Coastal Tidepool Notes", "tidepool", "https://tidepool-notes.example.org/.well-known/wiki-federation.json", now, now);
+}
 /** Idempotent marine-biology seed for the Ocean Wiki live demo instance. */
 export function seedDemoDatabase(db) {
     const existing = db.prepare("SELECT COUNT(*) AS c FROM pages").get().c;
-    if (existing > 0)
+    if (existing > 0) {
+        const hasOceanSeed = db.prepare("SELECT 1 FROM pages WHERE slug = 'Blue_Whale' LIMIT 1").get();
+        if (hasOceanSeed)
+            seedDemoFederationConnections(db);
         return;
+    }
     const graph = new GraphRepository(db);
     const fed = new FederationService(db);
     for (const p of DEMO_PAGES) {
@@ -249,4 +271,5 @@ export function seedDemoDatabase(db) {
             authorTier: "community",
         });
     }
+    seedDemoFederationConnections(db);
 }

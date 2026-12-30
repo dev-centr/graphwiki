@@ -21,11 +21,22 @@ function normalizeBaseUrl(raw) {
     const u = new URL(raw.trim());
     return u.origin + u.pathname.replace(/\/+$/, "");
 }
+function safeNormalizeUrl(raw) {
+    try {
+        return normalizeBaseUrl(raw).toLowerCase();
+    }
+    catch {
+        return raw.trim().replace(/\/+$/, "").toLowerCase();
+    }
+}
 function slugifyPrefix(raw) {
     const clean = raw.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24);
     if (!clean)
         throw new Error("Invalid interwiki prefix");
     return clean;
+}
+function slugifyPrefixSafe(raw) {
+    return raw.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24);
 }
 function safeJsonArray(raw, fallback = []) {
     if (!raw)
@@ -76,6 +87,18 @@ function toPublicSubscription(r) {
         remote_model_version: String(r.remote_model_version || ""),
         entry_count: Number(r.entry_count || 0),
         last_synced_at: r.last_synced_at || null,
+    };
+}
+function toPublicSubscriber(r) {
+    return {
+        id: Number(r.id),
+        base_url: String(r.base_url),
+        display_name: String(r.display_name),
+        prefix: String(r.prefix || ""),
+        descriptor_url: String(r.descriptor_url || ""),
+        status: String(r.status || "active"),
+        first_notified_at: String(r.first_notified_at || ""),
+        last_notified_at: String(r.last_notified_at || ""),
     };
 }
 export class FederationService {
@@ -175,7 +198,7 @@ export class FederationService {
             instanceName: siteName,
             baseUrl: base,
             interwikiPrefix: "mswiki",
-            capabilities: ["uuid-map-v1", "delta-cursor", "atom-rss-feeds", "websub-webhooks", "one-way-subscriptions", "scoped-partnerships"],
+            capabilities: ["uuid-map-v1", "delta-cursor", "atom-rss-feeds", "websub-webhooks", "one-way-subscriptions", "subscriber-notify", "scoped-partnerships"],
             capabilityMatrix: {
                 permissionless: PERMISSIONLESS_CAPABILITIES,
                 approvalRequired: APPROVAL_CAPABILITIES,
@@ -188,6 +211,7 @@ export class FederationService {
                 pageAtomTemplate: `${base}/feeds/page/{uuid}.atom`,
                 webhookSubscribe: `${base}/api/v1/federation/webhooks/subscribe`,
                 webhookUnsubscribe: `${base}/api/v1/federation/webhooks/unsubscribe`,
+                subscriberNotify: `${base}/api/v1/federation/subscribers/notify`,
             },
             approvalEndpoints: {
                 handshakeRequest: `${base}/api/v1/federation/handshake/request`,
@@ -335,12 +359,89 @@ export class FederationService {
         }
         return { delivered, failed };
     }
-    // --- Layer 1: One-Way Subscriptions (Subscriber Side) ---
+    // --- Layer 1: One-Way Subscriptions (Subscriber & Inbound Publisher Side) ---
     listSubscriptions(footerOnly = false) {
         const sql = footerOnly
             ? "SELECT * FROM federation_subscriptions WHERE show_in_footer = 1 ORDER BY display_name ASC"
             : "SELECT * FROM federation_subscriptions ORDER BY display_name ASC";
         return this.db.prepare(sql).all().map(toPublicSubscription);
+    }
+    listSubscribers() {
+        return this.db
+            .prepare("SELECT * FROM federation_subscribers WHERE status = 'active' ORDER BY display_name ASC")
+            .all().map(toPublicSubscriber);
+    }
+    async receiveSubscriberNotification(input) {
+        const base = normalizeBaseUrl(input.baseUrl);
+        const normKey = safeNormalizeUrl(base);
+        if (input.action === "unsubscribe") {
+            const info = this.db.prepare("DELETE FROM federation_subscribers WHERE lower(rtrim(base_url, '/')) = ?").run(normKey);
+            return { action: "unsubscribed", baseUrl: base, removed: Number(info.changes || 0) > 0 };
+        }
+        const now = new Date().toISOString();
+        const existing = this.db
+            .prepare("SELECT * FROM federation_subscribers WHERE lower(rtrim(base_url, '/')) = ?")
+            .get(normKey);
+        const displayName = input.displayName?.trim() || existing?.display_name || base;
+        const prefix = input.prefix !== undefined ? slugifyPrefixSafe(input.prefix) : String(existing?.prefix || "");
+        const descriptorUrl = input.descriptorUrl?.trim() || existing?.descriptor_url || `${base}/.well-known/wiki-federation.json`;
+        this.db
+            .prepare(`INSERT INTO federation_subscribers
+         (base_url, display_name, prefix, descriptor_url, status, first_notified_at, last_notified_at)
+         VALUES (?, ?, ?, ?, 'active', ?, ?)
+         ON CONFLICT(base_url) DO UPDATE SET
+           display_name = excluded.display_name,
+           prefix = CASE WHEN excluded.prefix <> '' THEN excluded.prefix ELSE federation_subscribers.prefix END,
+           descriptor_url = excluded.descriptor_url,
+           status = 'active',
+           last_notified_at = excluded.last_notified_at`)
+            .run(base, displayName, prefix, descriptorUrl, now, now);
+        const savedRow = this.db
+            .prepare("SELECT * FROM federation_subscribers WHERE lower(rtrim(base_url, '/')) = ?")
+            .get(normKey);
+        const mutual = this.listSubscriptions(false).some((s) => safeNormalizeUrl(s.base_url) === normKey);
+        if (!existing && this.notifier) {
+            await this.notifier
+                .notify({
+                kind: mutual ? "federation.friend_wiki" : "federation.subscriber_added",
+                title: mutual ? `Mutual Friend Wiki: ${displayName}` : `New wiki subscriber: ${displayName}`,
+                body: mutual
+                    ? `${displayName} (${base}) subscribed back to this wiki. You are now mutual Friend Wikis.`
+                    : `${displayName} (${base}) notified this wiki that it subscribes to public updates.`,
+                actionUrl: input.reviewUrlBase || "",
+            })
+                .catch(() => { });
+        }
+        return { action: "subscribed", subscriber: toPublicSubscriber(savedRow), mutual };
+    }
+    getSubscriptionBuckets() {
+        const peers = this.listPeers(false);
+        const allSubs = this.listSubscriptions(false);
+        const allSubscribers = this.listSubscribers();
+        const partnerUrlSet = new Set(peers.map((p) => safeNormalizeUrl(String(p.base_url || ""))));
+        const subByUrl = new Map(allSubs.map((s) => [safeNormalizeUrl(s.base_url), s]));
+        const inboundByUrl = new Map(allSubscribers.map((s) => [safeNormalizeUrl(s.base_url), s]));
+        const friends = [];
+        for (const [url, sub] of subByUrl.entries()) {
+            const inbound = inboundByUrl.get(url);
+            if (inbound && !partnerUrlSet.has(url)) {
+                friends.push({
+                    ...sub,
+                    relationship: "friend",
+                    subscriber_notified_at: inbound.last_notified_at,
+                    subscriber_prefix: inbound.prefix,
+                });
+            }
+        }
+        const subscribedTo = allSubs.filter((s) => {
+            const u = safeNormalizeUrl(s.base_url);
+            return !inboundByUrl.has(u) && !partnerUrlSet.has(u);
+        });
+        const subscribers = allSubscribers.filter((s) => {
+            const u = safeNormalizeUrl(s.base_url);
+            return !subByUrl.has(u) && !partnerUrlSet.has(u);
+        });
+        return { friends, subscribedTo, subscribers };
     }
     async createOneWaySubscription(input) {
         const fetchFn = input.fetchImpl ?? fetch;
@@ -352,6 +453,7 @@ export class FederationService {
         let changesUrl = `${base}/api/v1/federation/uuid-map/changes`;
         let feedUrl = `${base}/feeds/uuid-map.atom`;
         let webhookSubscribeUrl = `${base}/api/v1/federation/webhooks/subscribe`;
+        let subscriberNotifyUrl = `${base}/api/v1/federation/subscribers/notify`;
         let remoteModelVersion = "";
         const discRes = await fetchFn(`${base}/.well-known/wiki-federation.json`, { headers: { Accept: "application/json" } }).catch(() => null);
         if (discRes && discRes.ok) {
@@ -362,6 +464,7 @@ export class FederationService {
             changesUrl = desc.publicEndpoints?.uuidMapChanges || changesUrl;
             feedUrl = desc.publicEndpoints?.atomFeed || feedUrl;
             webhookSubscribeUrl = desc.publicEndpoints?.webhookSubscribe || webhookSubscribeUrl;
+            subscriberNotifyUrl = desc.publicEndpoints?.subscriberNotify || subscriberNotifyUrl;
         }
         const webhookSecret = `whsub_${randomToken(18)}`;
         this.db
@@ -398,8 +501,35 @@ export class FederationService {
                 }
             }
         }
+        let subscriberNotified = false;
+        let isFriendWiki = false;
+        if (input.localPublicUrl && !input.skipSubscriberNotify) {
+            const localBase = normalizeBaseUrl(input.localPublicUrl);
+            const notifyRes = await fetchFn(subscriberNotifyUrl, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    baseUrl: localBase,
+                    displayName: input.localSiteName?.trim() || localBase,
+                    prefix: input.localPrefix ? slugifyPrefixSafe(input.localPrefix) : "",
+                    descriptorUrl: `${localBase}/.well-known/wiki-federation.json`,
+                    action: "subscribe",
+                }),
+            }).catch(() => null);
+            if (notifyRes && notifyRes.ok) {
+                subscriberNotified = true;
+                const notifyJson = (await notifyRes.json().catch(() => null));
+                isFriendWiki = Boolean(notifyJson?.mutual);
+            }
+        }
         const finalRow = this.db.prepare("SELECT * FROM federation_subscriptions WHERE slug = ?").get(prefix);
-        return { subscription: toPublicSubscription(finalRow), syncedCount: syncRes.syncedCount, webhookRegistered };
+        return {
+            subscription: toPublicSubscription(finalRow),
+            syncedCount: syncRes.syncedCount,
+            webhookRegistered,
+            subscriberNotified,
+            isFriendWiki,
+        };
     }
     async syncSubscription(slug, fetchImpl = fetch) {
         const sub = this.db.prepare("SELECT * FROM federation_subscriptions WHERE slug = ?").get(slug);
@@ -522,6 +652,22 @@ export class FederationService {
         this.db.prepare("DELETE FROM subscribed_uuid_cache WHERE subscription_id = ?").run(sub.id);
         this.db.prepare("DELETE FROM federation_subscriptions WHERE id = ?").run(sub.id);
         return true;
+    }
+    async deleteSubscriptionAndNotify(slug, opts) {
+        const sub = this.db.prepare("SELECT id, base_url FROM federation_subscriptions WHERE slug = ?").get(slug);
+        if (!sub)
+            return false;
+        const deleted = this.deleteSubscription(slug);
+        if (deleted && opts?.localPublicUrl) {
+            const fetchFn = opts.fetchImpl ?? fetch;
+            const localBase = normalizeBaseUrl(opts.localPublicUrl);
+            await fetchFn(`${normalizeBaseUrl(sub.base_url)}/api/v1/federation/subscribers/notify`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ baseUrl: localBase, action: "unsubscribe" }),
+            }).catch(() => null);
+        }
+        return deleted;
     }
     resolveRemoteTarget(prefix, target) {
         const normTarget = target.trim();

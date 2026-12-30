@@ -374,3 +374,125 @@ test("getArticleOfTheDay persists daily selection and rotates across consecutive
   const persisted = db.prepare("SELECT COUNT(*) AS c FROM daily_featured_articles").get().c;
   assert.equal(persisted, 2);
 });
+
+test("Two-direction subscriptions notify remote subscribers, promote mutual Friend Wikis, and downgrade on unsubscribe", async () => {
+  const dbA = openGraphWikiDb(":memory:");
+  const dbB = openGraphWikiDb(":memory:");
+  seedDemoDatabase(dbA);
+  seedDemoDatabase(dbB);
+
+  // Clear demo seed connections on test DBs so counts are deterministic
+  dbA.exec("DELETE FROM federation_subscriptions; DELETE FROM federation_subscribers;");
+  dbB.exec("DELETE FROM federation_subscriptions; DELETE FROM federation_subscribers;");
+
+  process.env.GRAPHWIKI_API_TOKEN = "test-fed-admin";
+  try {
+    const authHeaders = { Authorization: "Bearer test-fed-admin", "Content-Type": "application/json" };
+    const routeFetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input.url;
+      const req = new Request(url, init);
+      if (url.startsWith("http://wiki-a.test")) {
+        return apiA(req);
+      }
+      if (url.startsWith("http://wiki-b.test")) {
+        return apiB(req);
+      }
+      throw new Error(`Unexpected URL in test: ${url}`);
+    };
+
+    const apiA = createGraphWikiApi({ db: dbA, baseConfig: { siteName: "Wiki A" }, fetchImpl: routeFetch });
+    const apiB = createGraphWikiApi({ db: dbB, baseConfig: { siteName: "Wiki B" }, fetchImpl: routeFetch });
+
+    // 1. Discovery descriptor exposes subscriberNotify endpoint
+    const disc = await (await routeFetch("http://wiki-a.test/.well-known/wiki-federation.json")).json();
+    assert.equal(disc.publicEndpoints.subscriberNotify, "http://wiki-a.test/api/v1/federation/subscribers/notify");
+
+    // 2. Wiki B subscribes to Wiki A -> Wiki A automatically records Wiki B in subscribers
+    const subBtoA = await routeFetch("http://wiki-b.test/api/v1/federation/subscriptions", {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({
+        baseUrl: "http://wiki-a.test",
+        prefix: "wikia",
+        displayName: "Wiki A",
+      }),
+    });
+    assert.equal(subBtoA.status, 201);
+    const subBtoAJson = await subBtoA.json();
+    assert.equal(subBtoAJson.subscriberNotified, true);
+    assert.equal(subBtoAJson.isFriendWiki, false);
+
+    const peersA1 = await (await routeFetch("http://wiki-a.test/api/v1/federation/peers")).json();
+    assert.equal(peersA1.subscribers.length, 1);
+    assert.equal(peersA1.subscribers[0].base_url, "http://wiki-b.test");
+    assert.equal(peersA1.subscribedTo.length, 0);
+    assert.equal(peersA1.friends.length, 0);
+
+    const peersB1 = await (await routeFetch("http://wiki-b.test/api/v1/federation/peers")).json();
+    assert.equal(peersB1.subscribedTo.length, 1);
+    assert.equal(peersB1.subscribedTo[0].base_url, "http://wiki-a.test");
+    assert.equal(peersB1.subscribers.length, 0);
+    assert.equal(peersB1.friends.length, 0);
+
+    // 3. Wiki A reciprocally subscribes to Wiki B -> BOTH promote to Friend Wikis (no duplicates)
+    const subAtoB = await routeFetch("http://wiki-a.test/api/v1/federation/subscriptions", {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({
+        baseUrl: "http://wiki-b.test",
+        prefix: "wikib",
+        displayName: "Wiki B",
+      }),
+    });
+    assert.equal(subAtoB.status, 201);
+    const subAtoBJson = await subAtoB.json();
+    assert.equal(subAtoBJson.subscriberNotified, true);
+    assert.equal(subAtoBJson.isFriendWiki, true);
+
+    const peersA2 = await (await routeFetch("http://wiki-a.test/api/v1/federation/peers")).json();
+    assert.equal(peersA2.friends.length, 1);
+    assert.equal(peersA2.friends[0].base_url, "http://wiki-b.test");
+    assert.equal(peersA2.subscribedTo.length, 0);
+    assert.equal(peersA2.subscribers.length, 0);
+
+    const peersB2 = await (await routeFetch("http://wiki-b.test/api/v1/federation/peers")).json();
+    assert.equal(peersB2.friends.length, 1);
+    assert.equal(peersB2.friends[0].base_url, "http://wiki-a.test");
+    assert.equal(peersB2.subscribedTo.length, 0);
+    assert.equal(peersB2.subscribers.length, 0);
+
+    // 4. Wiki B unsubscribes -> Wiki A receives unsubscribe notify & drops back to one-way subscribedTo
+    const delRes = await routeFetch("http://wiki-b.test/api/v1/federation/subscriptions/wikia", {
+      method: "DELETE",
+      headers: authHeaders,
+    });
+    assert.equal(delRes.status, 200);
+
+    const peersA3 = await (await routeFetch("http://wiki-a.test/api/v1/federation/peers")).json();
+    assert.equal(peersA3.friends.length, 0);
+    assert.equal(peersA3.subscribers.length, 0);
+    assert.equal(peersA3.subscribedTo.length, 1);
+    assert.equal(peersA3.subscribedTo[0].base_url, "http://wiki-b.test");
+
+    const peersB3 = await (await routeFetch("http://wiki-b.test/api/v1/federation/peers")).json();
+    assert.equal(peersB3.friends.length, 0);
+    assert.equal(peersB3.subscribedTo.length, 0);
+    assert.equal(peersB3.subscribers.length, 1);
+    assert.equal(peersB3.subscribers[0].base_url, "http://wiki-a.test");
+  } finally {
+    delete process.env.GRAPHWIKI_API_TOKEN;
+  }
+});
+
+test("seedDemoDatabase populates Ocean Wiki sample Friend Wiki, Subscribed To, and Subscriber buckets", async () => {
+  const db = openGraphWikiDb(":memory:");
+  seedDemoDatabase(db);
+  const api = createGraphWikiApi({ db, baseConfig: { siteName: "Ocean Wiki" } });
+  const peers = await (await api(new Request("http://ocean.test/api/v1/federation/peers"))).json();
+  assert.equal(peers.friends.length, 1);
+  assert.equal(peers.subscribedTo.length, 1);
+  assert.equal(peers.subscribers.length, 1);
+  assert.equal(peers.friends[0].prefix, "deepsea");
+  assert.equal(peers.subscribedTo[0].prefix, "acoustics");
+  assert.equal(peers.subscribers[0].prefix, "tidepool");
+});

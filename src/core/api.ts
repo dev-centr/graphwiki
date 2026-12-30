@@ -597,6 +597,28 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
       });
       return new Response(xml, { status: 200, headers: { "Content-Type": "application/atom+xml; charset=utf-8" } });
     }
+    if (path === "/api/v1/federation/subscribers/notify" && method === "POST") {
+      const body = (await req.json().catch(() => ({}))) as any;
+      if (!body.baseUrl) return json({ error: "baseUrl is required." }, 400);
+      try {
+        const result = await fed.receiveSubscriberNotification({
+          baseUrl: String(body.baseUrl),
+          displayName: body.displayName ? String(body.displayName) : undefined,
+          prefix: body.prefix !== undefined ? String(body.prefix) : undefined,
+          descriptorUrl: body.descriptorUrl ? String(body.descriptorUrl) : undefined,
+          action: body.action === "unsubscribe" ? "unsubscribe" : "subscribe",
+          reviewUrlBase: `${baseOrigin}/federation`,
+        });
+        return json({ ok: true, ...result }, result.action === "unsubscribed" ? 200 : 201);
+      } catch (err) {
+        return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+      }
+    }
+    if (path === "/api/v1/federation/subscribers" && method === "GET") {
+      return json(fed.getSubscriptionBuckets(), 200, {
+        "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+      });
+    }
     if (path === "/api/v1/federation/subscriptions" && method === "GET") {
       const footerOnly = url.searchParams.get("footer") === "1";
       return json({ subscriptions: fed.listSubscriptions(footerOnly) }, 200, {
@@ -606,6 +628,11 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
     if (path === "/api/v1/federation/subscriptions" && method === "POST") {
       if (auth.role !== "admin") return json({ error: "Admin sign-in required." }, 403);
       const body = (await req.json().catch(() => ({}))) as any;
+      const localPrefix = String(body.localPrefix || siteName)
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, "")
+        .slice(0, 24);
       const result = await fed.createOneWaySubscription({
         baseUrl: String(body.baseUrl || ""),
         prefix: String(body.prefix || ""),
@@ -613,9 +640,31 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
         showInFooter: Boolean(body.showInFooter),
         registerWebhook: Boolean(body.registerWebhook),
         localPublicUrl: baseOrigin,
+        localSiteName: siteName,
+        localPrefix,
         fetchImpl: overrideOpts?.fetchImpl ?? defaults?.fetchImpl,
       });
       return json(result, 201);
+    }
+    const subSyncMatch = path.match(/^\/api\/v1\/federation\/subscriptions\/([^/]+)\/sync$/);
+    if (subSyncMatch && method === "POST") {
+      if (auth.role !== "admin") return json({ error: "Admin sign-in required." }, 403);
+      try {
+        return json(
+          await fed.syncSubscription(decodeURIComponent(subSyncMatch[1]), overrideOpts?.fetchImpl ?? defaults?.fetchImpl)
+        );
+      } catch (err) {
+        return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+      }
+    }
+    const subDelMatch = path.match(/^\/api\/v1\/federation\/subscriptions\/([^/]+)$/);
+    if (subDelMatch && method === "DELETE") {
+      if (auth.role !== "admin") return json({ error: "Admin sign-in required." }, 403);
+      const ok = await fed.deleteSubscriptionAndNotify(decodeURIComponent(subDelMatch[1]), {
+        localPublicUrl: baseOrigin,
+        fetchImpl: overrideOpts?.fetchImpl ?? defaults?.fetchImpl,
+      });
+      return ok ? json({ ok: true }) : json({ error: "Subscription not found." }, 404);
     }
     if (path === "/api/v1/federation/resolve" && method === "GET") {
       const prefix = url.searchParams.get("prefix") || "";
@@ -623,11 +672,15 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
       return json(fed.resolveRemoteTarget(prefix, target));
     }
     if (path === "/api/v1/federation/peers" && method === "GET") {
+      const buckets = fed.getSubscriptionBuckets();
       return json({
         coreModelVersion: fed.getCoreModelVersion(),
         capabilityMatrix: { permissionless: PERMISSIONLESS_CAPABILITIES, approvalRequired: APPROVAL_CAPABILITIES },
         peers: fed.listPeers(),
         subscriptions: fed.listSubscriptions(false),
+        friends: buckets.friends,
+        subscribedTo: buckets.subscribedTo,
+        subscribers: buckets.subscribers,
       });
     }
     if (path === "/api/v1/federation/handshakes" && method === "GET") {

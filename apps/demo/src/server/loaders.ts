@@ -128,11 +128,15 @@ export async function loadExploreServer(focus?: string) {
 export async function loadFederationServer() {
   const db = getDemoDb();
   const fed = new FederationService(db, new AdminNotifier(db));
+  const buckets = fed.getSubscriptionBuckets();
   return {
     protocolVersion: "1.1",
     coreModelVersion: fed.getCoreModelVersion(),
     peers: fed.listPeers(),
     subscriptions: fed.listSubscriptions(false),
+    friends: buckets.friends,
+    subscribedTo: buckets.subscribedTo,
+    subscribers: buckets.subscribers,
     webhookCount: fed.listWebhookSubscribers().length,
   };
 }

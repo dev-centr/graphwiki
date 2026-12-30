@@ -80,6 +80,7 @@ export declare class FederationService {
             pageAtomTemplate: string;
             webhookSubscribe: string;
             webhookUnsubscribe: string;
+            subscriberNotify: string;
         };
         approvalEndpoints: {
             handshakeRequest: string;
@@ -157,6 +158,91 @@ export declare class FederationService {
         entry_count: number;
         last_synced_at: any;
     }[];
+    listSubscribers(): {
+        id: number;
+        base_url: string;
+        display_name: string;
+        prefix: string;
+        descriptor_url: string;
+        status: string;
+        first_notified_at: string;
+        last_notified_at: string;
+    }[];
+    receiveSubscriberNotification(input: {
+        baseUrl: string;
+        displayName?: string;
+        prefix?: string;
+        descriptorUrl?: string;
+        action?: "subscribe" | "unsubscribe";
+        reviewUrlBase?: string;
+    }): Promise<{
+        action: "unsubscribed";
+        baseUrl: string;
+        removed: boolean;
+        subscriber?: undefined;
+        mutual?: undefined;
+    } | {
+        action: "subscribed";
+        subscriber: {
+            id: number;
+            base_url: string;
+            display_name: string;
+            prefix: string;
+            descriptor_url: string;
+            status: string;
+            first_notified_at: string;
+            last_notified_at: string;
+        };
+        mutual: boolean;
+        baseUrl?: undefined;
+        removed?: undefined;
+    }>;
+    getSubscriptionBuckets(): {
+        friends: ({
+            id: number;
+            slug: string;
+            display_name: string;
+            base_url: string;
+            prefix: string;
+            listing_kind: string;
+            show_in_footer: boolean;
+            capabilities: string[];
+            webhook_registered: boolean;
+            last_cursor: number;
+            remote_model_version: string;
+            entry_count: number;
+            last_synced_at: any;
+        } & {
+            relationship: "friend";
+            subscriber_notified_at: string;
+            subscriber_prefix: string;
+        })[];
+        subscribedTo: {
+            id: number;
+            slug: string;
+            display_name: string;
+            base_url: string;
+            prefix: string;
+            listing_kind: string;
+            show_in_footer: boolean;
+            capabilities: string[];
+            webhook_registered: boolean;
+            last_cursor: number;
+            remote_model_version: string;
+            entry_count: number;
+            last_synced_at: any;
+        }[];
+        subscribers: {
+            id: number;
+            base_url: string;
+            display_name: string;
+            prefix: string;
+            descriptor_url: string;
+            status: string;
+            first_notified_at: string;
+            last_notified_at: string;
+        }[];
+    };
     createOneWaySubscription(input: {
         baseUrl: string;
         prefix: string;
@@ -165,6 +251,9 @@ export declare class FederationService {
         showInFooter?: boolean;
         registerWebhook?: boolean;
         localPublicUrl?: string;
+        localSiteName?: string;
+        localPrefix?: string;
+        skipSubscriberNotify?: boolean;
         fetchImpl?: typeof fetch;
         skipWebhookVerify?: boolean;
     }): Promise<{
@@ -185,6 +274,8 @@ export declare class FederationService {
         };
         syncedCount: any;
         webhookRegistered: boolean;
+        subscriberNotified: boolean;
+        isFriendWiki: boolean;
     }>;
     syncSubscription(slug: string, fetchImpl?: typeof fetch): Promise<{
         subscription: {
@@ -211,6 +302,10 @@ export declare class FederationService {
         eventType: string;
     };
     deleteSubscription(slug: string): boolean;
+    deleteSubscriptionAndNotify(slug: string, opts?: {
+        localPublicUrl?: string;
+        fetchImpl?: typeof fetch;
+    }): Promise<boolean>;
     resolveRemoteTarget(prefix: string, target: string): {
         found: boolean;
         source: string;
