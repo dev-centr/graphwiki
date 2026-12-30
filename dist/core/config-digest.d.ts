@@ -20,7 +20,7 @@ export interface SignedConfigDigest {
 export interface ConfigFieldSpec {
     key: keyof WikiSiteConfig;
     label: string;
-    type: "string" | "boolean" | "color" | "enum" | "svg";
+    type: "string" | "boolean" | "color" | "enum" | "enum-list" | "svg";
     minSchemaVersion: string;
     maxSchemaVersion?: string;
     deprecatedIn?: string;

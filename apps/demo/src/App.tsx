@@ -14,12 +14,14 @@ import {
 import "@dev-centr/graphwiki/styles.css";
 
 const DEMO_BASE = {
-  siteName: "Atlas Wiki",
-  eyebrowText: "LIVE DEMO",
+  siteName: "Graph Wiki Demo",
+  eyebrowText: "DEMO",
   heroTitle: "Distributed systems, mapped.",
-  heroSubtitle: "Explore a live graph-powered wiki — then launch a temporary Demo Admin sandbox to customize branding and export a version-signed config digest.",
+  heroSubtitle: "Consensus, storage engines, and observability — a live, graph-powered wiki.",
   searchPlaceholder: "Try Raft, LSM-Tree, WAL, Tracing…",
   iconPreset: "graph-constellation" as const,
+  enabledFormats: ["markdown" as const],
+  footerDisclaimer: "Interactive demo wiki powered by GraphWiki.",
   demoMode: true,
 };
 

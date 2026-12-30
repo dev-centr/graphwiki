@@ -9,10 +9,20 @@ import { Card, Skeleton } from "../components/ui/card";
 import { Input, Select, Textarea } from "../components/ui/input";
 import { EditIcon, FocusIcon, LayersIcon, ShieldCheckIcon } from "../components/ui/icons";
 import { badgeVariantForTier, type EgoEdgeItem, type EgoGraphResponse, type SliceTreeResponse } from "../lib/types";
+import { useSiteConfig } from "../lib/site-config-context.tsx";
+import type { DocumentFormat } from "../../core/site-config.ts";
+
+const FORMAT_LABELS: Record<DocumentFormat, string> = {
+  markdown: "Markdown",
+  wikitext: "Wikitext",
+  asciidoc: "AsciiDoc",
+  plaintext: "Plain Text",
+};
 
 export default function ArticlePage() {
   const params = useParams();
   const { user, openAuthModal } = useAuth();
+  const { config } = useSiteConfig();
 
   const [loading, setLoading] = createSignal(false);
   const [data, setData] = createSignal<any>(null);
@@ -24,9 +34,12 @@ export default function ArticlePage() {
 
   const effectiveData = () => data();
   const effectiveHistory = () => history();
+  const enabledFormats = (): DocumentFormat[] =>
+    config().enabledFormats?.length ? config().enabledFormats : ["markdown"];
 
   // Edit form
   const [editBody, setEditBody] = createSignal("");
+  const [editFormat, setEditFormat] = createSignal<DocumentFormat>("markdown");
   const [editSummary, setEditSummary] = createSignal("");
   const [saveMsg, setSaveMsg] = createSignal<string | null>(null);
 
@@ -51,6 +64,9 @@ export default function ArticlePage() {
         const d = await res.json();
         setData(d);
         setEditBody(d.page.raw_content || "");
+        const fmts = enabledFormats();
+        const pageFmt = (d.page.content_model || fmts[0]) as DocumentFormat;
+        setEditFormat(fmts.includes(pageFmt) ? pageFmt : fmts[0]);
       }
       const hRes = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}/history`);
       if (hRes.ok) {
@@ -69,7 +85,7 @@ export default function ArticlePage() {
   };
 
   createEffect(
-    () => params.slug || "WinSxS_and_Component_Store",
+    () => params.slug || "Distributed_Consensus",
     (slug) => {
       if (typeof window === "undefined") return;
       void loadArticle(slug);
@@ -90,13 +106,16 @@ export default function ArticlePage() {
       openAuthModal("login");
       return;
     }
-    const slug = params.slug || "WinSxS_and_Component_Store";
+    const slug = params.slug || "Distributed_Consensus";
+    const fmts = enabledFormats();
+    const chosenFormat = fmts.length > 1 && fmts.includes(editFormat()) ? editFormat() : fmts[0];
     const res = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         title: data()?.page?.title || slug.replace(/_/g, " "),
         content: editBody(),
+        contentModel: chosenFormat,
         summary: editSummary() || "Web edit",
       }),
     });
@@ -149,8 +168,8 @@ export default function ArticlePage() {
       <Show when={effectiveData()?.page}>
         {(p) => (
           <>
-            <Title>{p().title} — MSWiki</Title>
-            <Meta name="description" content={p().summary || `${p().title} on MSWiki`} />
+            <Title>{p().title} — {config().siteName}</Title>
+            <Meta name="description" content={p().summary || `${p().title} on ${config().siteName}`} />
             <Script type="application/ld+json">
               {JSON.stringify({
                 "@context": "https://schema.org",
@@ -158,13 +177,13 @@ export default function ArticlePage() {
                   {
                     "@type": "TechArticle",
                     headline: p().title,
-                    description: p().summary || `${p().title} on MSWiki`,
+                    description: p().summary || `${p().title} on ${config().siteName}`,
                     dateModified: p().updated_at || undefined,
                   },
                   {
                     "@type": "BreadcrumbList",
                     itemListElement: [
-                      { "@type": "ListItem", position: 1, name: "MSWiki", item: "/" },
+                      { "@type": "ListItem", position: 1, name: config().siteName, item: "/" },
                       { "@type": "ListItem", position: 2, name: p().title, item: `/wiki/${encodeURIComponent(p().slug)}` },
                     ],
                   },
@@ -231,7 +250,7 @@ export default function ArticlePage() {
                   <option value="implementation">Implementation Slice</option>
                   <option value="cloud_interop">Cloud &amp; Interop</option>
                   <option value="dependency">Dependency Lens</option>
-                  <option value="sources">Unofficial Sources</option>
+                  <option value="sources">Reference Sources</option>
                 </Select>
                 <div class="max-h-64 overflow-y-auto pr-1 text-xs space-y-1.5 mswiki-scroll-clean">
                   <For each={sliceTree()?.roots ?? []}>
@@ -417,6 +436,21 @@ export default function ArticlePage() {
                             <code>[[Internal_Slug]]</code>, and federated <code>[[peer:Remote_Slug]]</code> links.
                           </p>
                         </Show>
+                        <Show when={enabledFormats().length > 1}>
+                          <label class="flex items-center gap-2 text-xs text-[var(--ink-secondary)]">
+                            <span class="font-medium shrink-0">Document Format</span>
+                            <Select
+                              value={editFormat()}
+                              onChange={(e) => setEditFormat(e.currentTarget.value as DocumentFormat)}
+                              class="w-44 h-8 text-xs"
+                              aria-label="Document format"
+                            >
+                              <For each={enabledFormats()}>
+                                {(fmt) => <option value={fmt}>{FORMAT_LABELS[fmt]}</option>}
+                              </For>
+                            </Select>
+                          </label>
+                        </Show>
                         <Textarea
                           class="font-mono text-xs min-h-[22rem]"
                           value={editBody()}
@@ -424,7 +458,7 @@ export default function ArticlePage() {
                         />
                         <div class="flex flex-col sm:flex-row gap-2">
                           <Input
-                            placeholder="Edit summary (e.g., Add 24H2 servicing note)"
+                            placeholder="Edit summary (e.g., Clarify failover behavior)"
                             value={editSummary()}
                             onInput={(e) => setEditSummary(e.currentTarget.value)}
                             class="flex-1"

@@ -12,4 +12,6 @@ export { default as AdminPage } from "./routes/Admin.tsx";
 export { default as ExplorePage } from "./routes/Explore.tsx";
 export { default as ArticlePage } from "./routes/Article.tsx";
 export { default as FederationPage } from "./routes/Federation.tsx";
-export { default as PipelinePage, PipelineWorkbench } from "./routes/Pipeline.tsx";
+export { FederationAdminWorkbench } from "./components/FederationAdminWorkbench.tsx";
+export { default as PipelinePage } from "./routes/Pipeline.tsx";
+export { PipelineWorkbench } from "./components/PipelineWorkbench.tsx";

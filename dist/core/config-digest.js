@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { isValidHexColor, sanitizeCustomSvg } from "./site-config.js";
+import { isValidHexColor, sanitizeCustomSvg, sanitizeEnabledFormats } from "./site-config.js";
 export const ENGINE_VERSION = "0.1.0";
 export const CONFIG_SCHEMA_VERSION = "1.0.0";
 export const DIGEST_FORMAT = "graphwiki-config-digest";
@@ -68,6 +68,18 @@ export const CONFIG_FIELD_REGISTRY = [
         validate: (val) => typeof val === "string" && UI_SKINS.has(val)
             ? { ok: true, value: val }
             : { ok: false, reason: `Unsupported UI skin "${String(val)}".` },
+    },
+    {
+        key: "enabledFormats",
+        label: "Allowed Document Formats",
+        type: "enum-list",
+        minSchemaVersion: "1.0.0",
+        validate: (val) => {
+            const clean = sanitizeEnabledFormats(val);
+            return clean
+                ? { ok: true, value: clean }
+                : { ok: false, reason: "Expected a non-empty list of supported formats (markdown, wikitext, asciidoc, plaintext)." };
+        },
     },
     {
         key: "showFederationBanner",

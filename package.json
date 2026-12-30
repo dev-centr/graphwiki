@@ -25,6 +25,7 @@
     "./feeds": { "types": "./dist/core/feeds.d.ts", "default": "./dist/core/feeds.js" },
     "./notifier": { "types": "./dist/core/notifier.d.ts", "default": "./dist/core/notifier.js" },
     "./auth": { "types": "./dist/core/auth.d.ts", "default": "./dist/core/auth.js" },
+    "./oauth": { "types": "./dist/core/oauth.d.ts", "default": "./dist/core/oauth.js" },
     "./render": { "types": "./dist/core/render.d.ts", "default": "./dist/core/render.js" },
     "./api": { "types": "./dist/core/api.d.ts", "default": "./dist/core/api.js" },
     "./ui-modern": "./src/ui-modern/index.ts",

@@ -1,3 +1,19 @@
+export const ALL_DOCUMENT_FORMATS = ["markdown", "wikitext", "asciidoc", "plaintext"];
+const DOCUMENT_FORMAT_SET = new Set(ALL_DOCUMENT_FORMATS);
+export function sanitizeEnabledFormats(val) {
+    if (!Array.isArray(val))
+        return null;
+    const seen = new Set();
+    for (const item of val) {
+        if (typeof item !== "string")
+            return null;
+        const norm = item.trim().toLowerCase();
+        if (!DOCUMENT_FORMAT_SET.has(norm))
+            return null;
+        seen.add(norm);
+    }
+    return seen.size > 0 ? Array.from(seen) : null;
+}
 export const DEFAULT_SITE_CONFIG = {
     siteName: "GraphWiki",
     eyebrowText: "COMMUNITY WIKI",
@@ -9,6 +25,7 @@ export const DEFAULT_SITE_CONFIG = {
     accentPrimary: "#005a9e",
     accentHeroBase: "#004b87",
     uiSkin: "modern",
+    enabledFormats: ["markdown"],
     showFederationBanner: true,
     footerDisclaimer: "Community-maintained knowledge graph wiki powered by GraphWiki.",
     aboutUrl: "/about",
@@ -81,6 +98,11 @@ export function mergeSiteConfig(base, overrides) {
         next.accentHeroBase = overrides.accentHeroBase.trim().toLowerCase();
     if (overrides.uiSkin === "modern" || overrides.uiSkin === "classic")
         next.uiSkin = overrides.uiSkin;
+    if (overrides.enabledFormats !== undefined) {
+        const cleanFormats = sanitizeEnabledFormats(overrides.enabledFormats);
+        if (cleanFormats)
+            next.enabledFormats = cleanFormats;
+    }
     if (typeof overrides.showFederationBanner === "boolean")
         next.showFederationBanner = overrides.showFederationBanner;
     if (typeof overrides.footerDisclaimer === "string")
@@ -104,13 +126,14 @@ export function extractOverrides(base, effective) {
         "accentPrimary",
         "accentHeroBase",
         "uiSkin",
+        "enabledFormats",
         "showFederationBanner",
         "footerDisclaimer",
         "aboutUrl",
     ];
     const out = {};
     for (const k of keys) {
-        if (effective[k] !== base[k]) {
+        if (JSON.stringify(effective[k]) !== JSON.stringify(base[k])) {
             out[k] = effective[k];
         }
     }

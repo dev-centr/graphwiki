@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { isValidHexColor, sanitizeCustomSvg, type WikiSiteConfig } from "./site-config.ts";
+import { isValidHexColor, sanitizeCustomSvg, sanitizeEnabledFormats, type WikiSiteConfig } from "./site-config.ts";
 
 export const ENGINE_VERSION = "0.1.0";
 export const CONFIG_SCHEMA_VERSION = "1.0.0";
@@ -24,7 +24,7 @@ export interface SignedConfigDigest {
 export interface ConfigFieldSpec {
   key: keyof WikiSiteConfig;
   label: string;
-  type: "string" | "boolean" | "color" | "enum" | "svg";
+  type: "string" | "boolean" | "color" | "enum" | "enum-list" | "svg";
   minSchemaVersion: string;
   maxSchemaVersion?: string;
   deprecatedIn?: string;
@@ -99,6 +99,18 @@ export const CONFIG_FIELD_REGISTRY: ConfigFieldSpec[] = [
       typeof val === "string" && UI_SKINS.has(val)
         ? { ok: true, value: val }
         : { ok: false, reason: `Unsupported UI skin "${String(val)}".` },
+  },
+  {
+    key: "enabledFormats",
+    label: "Allowed Document Formats",
+    type: "enum-list",
+    minSchemaVersion: "1.0.0",
+    validate: (val) => {
+      const clean = sanitizeEnabledFormats(val);
+      return clean
+        ? { ok: true, value: clean }
+        : { ok: false, reason: "Expected a non-empty list of supported formats (markdown, wikitext, asciidoc, plaintext)." };
+    },
   },
   {
     key: "showFederationBanner",

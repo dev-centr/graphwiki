@@ -1,23 +1,36 @@
 # Environment Variables Registry
 
-Names only. Never commit secret values.
+Names only. Never store secret values in Git, docs, or `.env.example`.
 
 | Variable | Scope | Required | Purpose |
 | --- | --- | --- | --- |
-| `PORT` | Runtime | No | HTTP listen port for demo/node server. |
-| `GRAPHWIKI_SITE_NAME` | Runtime | No | Default display name shown in shell & federation descriptor. |
-| `GRAPHWIKI_PUBLIC_URL` | Runtime | No | Canonical public origin for sitemap, JSON-LD, and callbacks. |
-| `GRAPHWIKI_DB_PATH` | Runtime | No | Explicit SQLite DB file path (local Node adapter). |
-| `GRAPHWIKI_DATA_DIR` | Runtime | No | Directory for local SQLite data files. |
+| `PORT` | Runtime | No | HTTP listen port. |
+| `GRAPHWIKI_SITE_NAME` | Runtime | No | Display title shown in the shell and federation descriptor. |
+| `GRAPHWIKI_PUBLIC_URL` | Runtime | No | Canonical public origin for sitemaps, feeds, and OAuth/federation callbacks. |
+| `GRAPHWIKI_DB_PATH` | Runtime | No | Explicit SQLite database file path. |
+| `GRAPHWIKI_DATA_DIR` | Runtime | No | Local data directory for SQLite files. |
 | `GRAPHWIKI_API_TOKEN` | Secret | No | Bootstrap admin bearer token for automation and tests. |
-| `GRAPHWIKI_DEMO_MODE` | Runtime | No | Enables ephemeral per-user Demo Admin sessions & overlay (`1` / `true`). |
-| `CONFIG_SIGNING_SECRET` | Secret | No | Optional HMAC secret for instance-verified Config Digests. |
-| `SESSION_SECRET` | Secret | Prod | Session cookie signing secret. |
-| `ADMIN_WEBHOOK_URL` | Secret | No | Zero-DNS webhook URL for federation notifications. |
-| `ADMIN_NOTIFY_EMAIL` | Runtime | No | Admin email address for federation alerts. |
-| `FEDERATION_NOTIFY_RELAY_URL` | Runtime | No | Hosted email relay URL. |
-| `FEDERATION_NOTIFY_RELAY_TOKEN` | Secret | No | Bearer token for email relay. |
-| `SMTP_URL` | Secret | No | Personal SMTP-587 connection URI. |
-| `MAIL_API_KEY` | Secret | No | Transactional email API key. |
-| `MAIL_FROM` | Runtime | No | Verified sender address. |
-| `VITE_DEMO_URL` | Build | No | URL of the live Demo Wiki linked from the marketing site. |
+| `GRAPHWIKI_DEMO_MODE` | Runtime | No | Enables ephemeral per-session Demo Admin overlay mode (`1` or `true`). |
+| `CONFIG_SIGNING_SECRET` | Secret | Prod | Optional HMAC-SHA256 secret for signing exported config digests. |
+| `SESSION_SECRET` | Secret | Prod | Session signing secret. |
+| `OAUTH_OIDC_NAME` | Runtime | No | Display label for generic OIDC provider (default: `OIDC / userdata.cloud`). |
+| `OAUTH_OIDC_ISSUER` | Runtime | No | OIDC issuer URL (supports `.well-known/openid-configuration` discovery). |
+| `OAUTH_OIDC_AUTH_URL` | Runtime | No | Optional explicit authorization endpoint overriding discovery. |
+| `OAUTH_OIDC_TOKEN_URL` | Runtime | No | Optional explicit token endpoint overriding discovery. |
+| `OAUTH_OIDC_USERINFO_URL` | Runtime | No | Optional explicit userinfo endpoint overriding discovery. |
+| `OAUTH_OIDC_CLIENT_ID` | Runtime | No | OIDC client identifier. |
+| `OAUTH_OIDC_CLIENT_SECRET` | Secret | No | OIDC client secret. |
+| `OAUTH_OIDC_SCOPES` | Runtime | No | OAuth scopes (default: `openid profile email`). |
+| `OAUTH_GITHUB_CLIENT_ID` | Runtime | No | GitHub OAuth app client ID. |
+| `OAUTH_GITHUB_CLIENT_SECRET` | Secret | No | GitHub OAuth app client secret. |
+| `OAUTH_GOOGLE_CLIENT_ID` | Runtime | No | Google OAuth client ID. |
+| `OAUTH_GOOGLE_CLIENT_SECRET` | Secret | No | Google OAuth client secret. |
+| `OAUTH_DEV_SIMULATION` | Runtime | No | Enables local simulated OIDC provider (`1` or `true`) for development/tests. |
+| `ADMIN_WEBHOOK_URL` | Secret | No | Tier-0 zero-DNS webhook URL (ntfy.sh, Discord, Slack, or local bridge). |
+| `ADMIN_NOTIFY_EMAIL` | Runtime | No | Admin email address for federation alerts (Tier 1/2). |
+| `FEDERATION_NOTIFY_RELAY_URL` | Runtime | No | Tier-1 zero-DNS hosted email relay endpoint. |
+| `FEDERATION_NOTIFY_RELAY_TOKEN` | Secret | No | Bearer token for `FEDERATION_NOTIFY_RELAY_URL`. |
+| `SMTP_URL` | Secret | No | Tier-1 personal SMTP-587 connection URI. |
+| `MAIL_API_KEY` | Secret | No | Tier-2 official domain transactional email API key. |
+| `MAIL_FROM` | Runtime | No | Tier-2 verified sender address. |
+| `VITE_DEMO_URL` | Build | No | URL linking the marketing site to the live Demo Wiki. |

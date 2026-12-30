@@ -67,7 +67,7 @@ test("Demo Admin overlay isolates customizations per session and exports/imports
   seedDemoDatabase(db);
   const api = createGraphWikiApi({
     db,
-    baseConfig: { siteName: "Atlas Wiki", demoMode: true },
+    baseConfig: { siteName: "Graph Wiki Demo", demoMode: true },
   });
 
   // 1. Start demo admin session
@@ -97,7 +97,7 @@ test("Demo Admin overlay isolates customizations per session and exports/imports
 
   // 3. Anonymous reader still sees untouched base config
   const anonCfg = await (await api(new Request("http://demo.test/api/v1/site/config"))).json();
-  assert.equal(anonCfg.config.siteName, "Atlas Wiki");
+  assert.equal(anonCfg.config.siteName, "Graph Wiki Demo");
   assert.equal(anonCfg.isDemoAdmin, false);
 
   // 4. Alice sees her customized overlay
@@ -120,7 +120,7 @@ test("Demo Admin overlay isolates customizations per session and exports/imports
   const { digest } = await expRes.json();
   assert.equal(digest.overrides.siteName, "Alice Custom Wiki");
 
-  // 6. Reset overlay restores Atlas Wiki
+  // 6. Reset overlay restores Graph Wiki Demo
   const resetRes = await api(
     new Request("http://demo.test/api/v1/demo/overlay", { method: "DELETE", headers: { Cookie: cookie } })
   );
@@ -128,7 +128,7 @@ test("Demo Admin overlay isolates customizations per session and exports/imports
   const afterReset = await (
     await api(new Request("http://demo.test/api/v1/site/config", { headers: { Cookie: cookie } }))
   ).json();
-  assert.equal(afterReset.config.siteName, "Atlas Wiki");
+  assert.equal(afterReset.config.siteName, "Graph Wiki Demo");
   assert.equal(afterReset.hasDemoOverlay, false);
 
   // 7. Re-import digest via dry-run inspect then apply
@@ -159,7 +159,7 @@ test("Demo Admin overlay isolates customizations per session and exports/imports
 test("Core demo seed supports graph slices, ego-graph, and FTS5 search", async () => {
   const db = openGraphWikiDb(":memory:");
   seedDemoDatabase(db);
-  const api = createGraphWikiApi({ db, baseConfig: { siteName: "Atlas Wiki" } });
+  const api = createGraphWikiApi({ db, baseConfig: { siteName: "Graph Wiki Demo" } });
 
   const ov = await (await api(new Request("http://demo.test/api/v1/overview"))).json();
   assert.ok(ov.stats.pages >= 10);
@@ -173,4 +173,167 @@ test("Core demo seed supports graph slices, ego-graph, and FTS5 search", async (
 
   const search = await (await api(new Request("http://demo.test/api/v1/search?q=Raft"))).json();
   assert.ok(search.results.some((r) => r.slug === "Raft_Protocol"));
+});
+
+test("enabledFormats defaults to markdown, enforces page save restrictions, and validates in Config Digest", async () => {
+  const db = openGraphWikiDb(":memory:");
+  seedDemoDatabase(db);
+  process.env.GRAPHWIKI_API_TOKEN = "test-fmt-admin";
+  try {
+    const api = createGraphWikiApi({ db, baseConfig: { siteName: "Graph Wiki Demo" } });
+    const headers = { Authorization: "Bearer test-fmt-admin", "Content-Type": "application/json" };
+
+    // Default config exposes only markdown
+    const cfg = await (await api(new Request("http://demo.test/api/v1/site/config"))).json();
+    assert.deepEqual(cfg.config.enabledFormats, ["markdown"]);
+
+    // Saving wikitext fails while disabled
+    const blocked = await api(
+      new Request("http://demo.test/api/v1/pages/Raft_Protocol", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ title: "Raft Protocol", content: "== Overview ==", contentModel: "wikitext" }),
+      })
+    );
+    assert.equal(blocked.status, 400);
+
+    // Enable markdown + wikitext via site config
+    const enable = await api(
+      new Request("http://demo.test/api/v1/site/config", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ enabledFormats: ["markdown", "wikitext"] }),
+      })
+    );
+    assert.equal(enable.status, 200);
+    assert.deepEqual((await enable.json()).config.enabledFormats, ["markdown", "wikitext"]);
+
+    // Saving wikitext now succeeds
+    const allowed = await api(
+      new Request("http://demo.test/api/v1/pages/Raft_Protocol", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ title: "Raft Protocol", content: "== Overview ==", contentModel: "wikitext" }),
+      })
+    );
+    assert.equal(allowed.status, 200);
+    assert.equal((await allowed.json()).contentModel, "wikitext");
+
+    // Empty enabledFormats is rejected by Config Digest compatibility checker
+    const badDigest = signConfigDigest({ enabledFormats: [] });
+    const badCheck = analyzeConfigDigestImport(badDigest, DEFAULT_SITE_CONFIG);
+    assert.equal(badCheck.canApply, false);
+    assert.ok(badCheck.willNotImport.some((i) => i.key === "enabledFormats" && i.reasonCode === "validation_failed"));
+  } finally {
+    delete process.env.GRAPHWIKI_API_TOKEN;
+  }
+});
+
+test("Atomic OAuth signup creates zero partial users on callback, rolls back on conflict, and commits atomically", async () => {
+  const db = openGraphWikiDb(":memory:");
+  seedDemoDatabase(db);
+  process.env.OAUTH_DEV_SIMULATION = "1";
+  try {
+    const api = createGraphWikiApi({ db, baseConfig: { siteName: "Graph Wiki Demo" } });
+
+    // Pre-create a user to test username collision rollback
+    const reg = await api(
+      new Request("http://demo.test/api/v1/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: "taken_user", email: "taken@example.org", password: "password123" }),
+      })
+    );
+    assert.equal(reg.status, 201);
+
+    // Verify dev provider is exposed
+    const providers = await (await api(new Request("http://demo.test/api/v1/auth/oauth/providers"))).json();
+    assert.ok(providers.providers.some((p) => p.id === "dev"));
+
+    // 1. Start OAuth flow
+    const startRes = await api(new Request("http://demo.test/api/v1/auth/oauth/dev/start"));
+    assert.equal(startRes.status, 302);
+    const stateCookie = (startRes.headers.get("set-cookie") || "").split(";")[0];
+    const locUrl = new URL(startRes.headers.get("location"));
+    locUrl.searchParams.set("sub", "oidc-sub-42");
+    locUrl.searchParams.set("email", "newuser@userdata.cloud");
+    locUrl.searchParams.set("name", "New User");
+
+    // 2. Callback creates pending token ONLY — zero new rows in users or oauth_identities
+    const cbRes = await api(
+      new Request(locUrl.toString(), {
+        headers: { Cookie: stateCookie, Accept: "application/json" },
+      })
+    );
+    assert.equal(cbRes.status, 202);
+    const cbJson = await cbRes.json();
+    assert.equal(cbJson.status, "pending_signup");
+    assert.ok(cbJson.pendingToken);
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM users").get().c, 1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM oauth_identities").get().c, 0);
+
+    // 3. Conflicting username rolls back atomically — pending token stays usable
+    const conflict = await api(
+      new Request("http://demo.test/api/v1/auth/oauth/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: cbJson.pendingToken,
+          username: "taken_user",
+          password: "strongpassword123",
+        }),
+      })
+    );
+    assert.equal(conflict.status, 409);
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM users").get().c, 1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM oauth_identities").get().c, 0);
+
+    // 4. Unique username + password commits atomically and consumes token
+    const complete = await api(
+      new Request("http://demo.test/api/v1/auth/oauth/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: cbJson.pendingToken,
+          username: "alice_oidc",
+          password: "strongpassword123",
+        }),
+      })
+    );
+    assert.equal(complete.status, 201);
+    const done = await complete.json();
+    assert.equal(done.user.username, "alice_oidc");
+    assert.ok((complete.headers.get("set-cookie") || "").includes("gw_session="));
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM users").get().c, 2);
+    assert.equal(db.prepare("SELECT COUNT(*) AS c FROM oauth_identities").get().c, 1);
+
+    // Replaying consumed token fails with 410
+    const replay = await api(
+      new Request("http://demo.test/api/v1/auth/oauth/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: cbJson.pendingToken,
+          username: "alice_retry",
+          password: "strongpassword123",
+        }),
+      })
+    );
+    assert.equal(replay.status, 410);
+
+    // 5. Subsequent OAuth login for the same identity signs straight in
+    const start2 = await api(new Request("http://demo.test/api/v1/auth/oauth/dev/start"));
+    const stateCookie2 = (start2.headers.get("set-cookie") || "").split(";")[0];
+    const loc2 = new URL(start2.headers.get("location"));
+    loc2.searchParams.set("sub", "oidc-sub-42");
+    const cb2 = await api(
+      new Request(loc2.toString(), { headers: { Cookie: stateCookie2, Accept: "application/json" } })
+    );
+    assert.equal(cb2.status, 200);
+    const cb2Json = await cb2.json();
+    assert.equal(cb2Json.status, "logged_in");
+    assert.equal(cb2Json.user.username, "alice_oidc");
+  } finally {
+    delete process.env.OAUTH_DEV_SIMULATION;
+  }
 });

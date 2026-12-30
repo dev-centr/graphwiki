@@ -1,5 +1,21 @@
 export type IconPreset = "graph-constellation" | "graph-mono" | "graph-quad" | "cube" | "book" | "custom";
 export type UiSkin = "modern" | "classic";
+export type DocumentFormat = "markdown" | "wikitext" | "asciidoc" | "plaintext";
+
+export const ALL_DOCUMENT_FORMATS: readonly DocumentFormat[] = ["markdown", "wikitext", "asciidoc", "plaintext"];
+const DOCUMENT_FORMAT_SET = new Set<string>(ALL_DOCUMENT_FORMATS);
+
+export function sanitizeEnabledFormats(val: unknown): DocumentFormat[] | null {
+  if (!Array.isArray(val)) return null;
+  const seen = new Set<DocumentFormat>();
+  for (const item of val) {
+    if (typeof item !== "string") return null;
+    const norm = item.trim().toLowerCase();
+    if (!DOCUMENT_FORMAT_SET.has(norm)) return null;
+    seen.add(norm as DocumentFormat);
+  }
+  return seen.size > 0 ? Array.from(seen) : null;
+}
 
 export interface WikiSiteConfig {
   siteName: string;
@@ -12,6 +28,7 @@ export interface WikiSiteConfig {
   accentPrimary: string;
   accentHeroBase: string;
   uiSkin: UiSkin;
+  enabledFormats: DocumentFormat[];
   showFederationBanner: boolean;
   footerDisclaimer: string;
   aboutUrl: string;
@@ -29,6 +46,7 @@ export const DEFAULT_SITE_CONFIG: WikiSiteConfig = {
   accentPrimary: "#005a9e",
   accentHeroBase: "#004b87",
   uiSkin: "modern",
+  enabledFormats: ["markdown"],
   showFederationBanner: true,
   footerDisclaimer: "Community-maintained knowledge graph wiki powered by GraphWiki.",
   aboutUrl: "/about",
@@ -94,6 +112,10 @@ export function mergeSiteConfig(base: WikiSiteConfig, overrides?: Partial<WikiSi
   if (isValidHexColor(overrides.accentPrimary)) next.accentPrimary = overrides.accentPrimary.trim().toLowerCase();
   if (isValidHexColor(overrides.accentHeroBase)) next.accentHeroBase = overrides.accentHeroBase.trim().toLowerCase();
   if (overrides.uiSkin === "modern" || overrides.uiSkin === "classic") next.uiSkin = overrides.uiSkin;
+  if (overrides.enabledFormats !== undefined) {
+    const cleanFormats = sanitizeEnabledFormats(overrides.enabledFormats);
+    if (cleanFormats) next.enabledFormats = cleanFormats;
+  }
   if (typeof overrides.showFederationBanner === "boolean") next.showFederationBanner = overrides.showFederationBanner;
   if (typeof overrides.footerDisclaimer === "string") next.footerDisclaimer = overrides.footerDisclaimer.trim().slice(0, 400);
   if (typeof overrides.aboutUrl === "string" && (overrides.aboutUrl.startsWith("/") || /^https?:\/\//i.test(overrides.aboutUrl))) {
@@ -115,13 +137,14 @@ export function extractOverrides(base: WikiSiteConfig, effective: WikiSiteConfig
     "accentPrimary",
     "accentHeroBase",
     "uiSkin",
+    "enabledFormats",
     "showFederationBanner",
     "footerDisclaimer",
     "aboutUrl",
   ];
   const out: Partial<WikiSiteConfig> = {};
   for (const k of keys) {
-    if (effective[k] !== base[k]) {
+    if (JSON.stringify(effective[k]) !== JSON.stringify(base[k])) {
       (out as Record<string, unknown>)[k] = effective[k];
     }
   }

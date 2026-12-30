@@ -9,6 +9,7 @@ export * from "./federation.js";
 export * from "./feeds.js";
 export * from "./notifier.js";
 export * from "./auth.js";
+export * from "./oauth.js";
 export * from "./render.js";
 export * from "./api.js";
 export * from "./seed-demo.js";

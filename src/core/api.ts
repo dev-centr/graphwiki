@@ -26,9 +26,22 @@ import { APPROVAL_CAPABILITIES, FederationService, PERMISSIONLESS_CAPABILITIES }
 import { renderAtomFeed, renderRssFeed } from "./feeds.ts";
 import { GraphRepository } from "./graph.ts";
 import { AdminNotifier } from "./notifier.ts";
+import {
+  beginOAuthAuthorization,
+  buildOAuthStateCookie,
+  clearOAuthStateCookie,
+  completeOAuthSignup,
+  exchangeOAuthCallback,
+  findOAuthProvider,
+  getPendingOAuthSignup,
+  getPublicOAuthProviders,
+  handleOAuthIdentity,
+  OAuthSignupError,
+  readOAuthStateCookie,
+} from "./oauth.ts";
 import { renderWikiMarkup } from "./render.ts";
 import { openGraphWikiDb, slugifyTitle } from "./schema.ts";
-import { DEFAULT_SITE_CONFIG, extractOverrides, mergeSiteConfig, type WikiSiteConfig } from "./site-config.ts";
+import { DEFAULT_SITE_CONFIG, extractOverrides, mergeSiteConfig, type DocumentFormat, type WikiSiteConfig } from "./site-config.ts";
 
 export interface GraphWikiApiOptions {
   baseConfig?: Partial<WikiSiteConfig>;
@@ -437,7 +450,17 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
         if (auth.role !== "admin" && auth.role !== "editor") {
           return json({ error: "Sign in required to edit articles." }, 403);
         }
-        const body = (await req.json().catch(() => ({}))) as { title?: string; content?: string; summary?: string };
+        const body = (await req.json().catch(() => ({}))) as {
+          title?: string;
+          content?: string;
+          summary?: string;
+          contentModel?: string;
+        };
+        const enabledFormats = effectiveConfig.enabledFormats?.length ? effectiveConfig.enabledFormats : (["markdown"] as DocumentFormat[]);
+        const requestedFormat = String(body.contentModel || enabledFormats[0] || "markdown").trim().toLowerCase() as DocumentFormat;
+        if (!enabledFormats.includes(requestedFormat)) {
+          return json({ error: `Document format "${requestedFormat}" is disabled on this wiki.` }, 400);
+        }
         const content = String(body.content ?? "");
         const title = (body.title || slug.replace(/_/g, " ")).trim();
         const existing = db.prepare("SELECT * FROM pages WHERE slug = ?").get(slug) as any;
@@ -445,12 +468,12 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
         if (existing) {
           const revRes = db
             .prepare(
-              "INSERT INTO revisions (page_id, parent_rev_id, raw_content, summary, author_name, author_id, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?)"
+              "INSERT INTO revisions (page_id, parent_rev_id, content_model, raw_content, summary, author_name, author_id, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
             )
-            .run(existing.id, existing.latest_rev_id, content, body.summary || "Updated", auth.username, auth.id, Buffer.byteLength(content));
+            .run(existing.id, existing.latest_rev_id, requestedFormat, content, body.summary || "Updated", auth.username, auth.id, Buffer.byteLength(content));
           db.prepare(
-            "UPDATE pages SET title = ?, full_title = ?, latest_rev_id = ?, rendered_html = ?, rendered_toc_json = ?, plain_text = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
-          ).run(title, title, revRes.lastInsertRowid, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, existing.id);
+            "UPDATE pages SET title = ?, full_title = ?, content_model = ?, latest_rev_id = ?, rendered_html = ?, rendered_toc_json = ?, plain_text = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?"
+          ).run(title, title, requestedFormat, revRes.lastInsertRowid, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, existing.id);
           db.prepare("DELETE FROM pages_fts WHERE slug = ?").run(slug);
           db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, ?, ?)").run(
             slug,
@@ -460,19 +483,19 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
           );
           const uuid = fed.ensurePageIdentity(existing.id, slug).pageUuid;
           fed.recordChangeEvent({ eventType: "page.updated", entityUuid: uuid, slug, title, summary: body.summary || "Updated" });
-          return json({ ok: true, slug, uuid });
+          return json({ ok: true, slug, uuid, contentModel: requestedFormat });
         }
         const ins = db
-          .prepare("INSERT INTO pages (title, full_title, slug, rendered_html, rendered_toc_json, plain_text, summary) VALUES (?, ?, ?, ?, ?, ?, ?)")
-          .run(title, title, slug, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, body.summary || "");
+          .prepare("INSERT INTO pages (title, full_title, slug, content_model, rendered_html, rendered_toc_json, plain_text, summary) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+          .run(title, title, slug, requestedFormat, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, body.summary || "");
         const rev = db
-          .prepare("INSERT INTO revisions (page_id, raw_content, summary, author_name, author_id, size_bytes) VALUES (?, ?, ?, ?, ?, ?)")
-          .run(ins.lastInsertRowid, content, body.summary || "Initial revision", auth.username, auth.id, Buffer.byteLength(content));
+          .prepare("INSERT INTO revisions (page_id, content_model, raw_content, summary, author_name, author_id, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?)")
+          .run(ins.lastInsertRowid, requestedFormat, content, body.summary || "Initial revision", auth.username, auth.id, Buffer.byteLength(content));
         db.prepare("UPDATE pages SET latest_rev_id = ? WHERE id = ?").run(rev.lastInsertRowid, ins.lastInsertRowid);
         db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, ?, ?)").run(slug, title, "[]", rendered.plainText);
         const uuid = fed.ensurePageIdentity(Number(ins.lastInsertRowid), slug).pageUuid;
         fed.recordChangeEvent({ eventType: "page.created", entityUuid: uuid, slug, title, summary: "Created" });
-        return json({ ok: true, slug, uuid }, 201);
+        return json({ ok: true, slug, uuid, contentModel: requestedFormat }, 201);
       }
     }
 
@@ -698,6 +721,124 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
       }
       const ok = consumePasswordResetToken(db, body.token, String(body.newPassword));
       return ok ? json({ ok: true }) : json({ error: "Invalid or expired reset token." }, 400);
+    }
+
+    // --- OAuth / OIDC (Atomic Signup: requires username + local password before creating user) ---
+    if (path === "/api/v1/auth/oauth/providers" && method === "GET") {
+      return json({ providers: getPublicOAuthProviders() });
+    }
+    const oauthStartMatch = path.match(/^\/api\/v1\/auth\/oauth\/([^/]+)\/start$/);
+    if (oauthStartMatch && method === "GET") {
+      const provider = findOAuthProvider(decodeURIComponent(oauthStartMatch[1]));
+      if (!provider) return json({ error: "OAuth provider is not configured." }, 404);
+      const redirectUri = `${baseOrigin}/api/v1/auth/oauth/${encodeURIComponent(provider.id)}/callback`;
+      try {
+        const { authUrl, cookiePayload } = await beginOAuthAuthorization(provider, {
+          redirectUri,
+          fetchImpl: overrideOpts?.fetchImpl ?? defaults?.fetchImpl,
+        });
+        const headers = new Headers();
+        headers.set("Location", authUrl);
+        headers.append("Set-Cookie", buildOAuthStateCookie(cookiePayload, isHttps));
+        return new Response(null, { status: 302, headers });
+      } catch (err) {
+        return json({ error: err instanceof Error ? err.message : "Failed to start OAuth flow." }, 502);
+      }
+    }
+    const oauthCallbackMatch = path.match(/^\/api\/v1\/auth\/oauth\/([^/]+)\/callback$/);
+    if (oauthCallbackMatch && method === "GET") {
+      const providerId = decodeURIComponent(oauthCallbackMatch[1]);
+      const provider = findOAuthProvider(providerId);
+      if (!provider) return json({ error: "OAuth provider is not configured." }, 404);
+      const savedState = readOAuthStateCookie(req);
+      const stateParam = url.searchParams.get("state") || "";
+      const code = url.searchParams.get("code") || "";
+      const errParam = url.searchParams.get("error");
+      const wantsJson = (req.headers.get("accept") || "").includes("application/json");
+      if (errParam) {
+        return json({ error: `OAuth provider returned error: ${errParam}` }, 400, {
+          "Set-Cookie": clearOAuthStateCookie(isHttps),
+        });
+      }
+      if (!savedState || savedState.provider !== provider.id || !stateParam || savedState.state !== stateParam) {
+        return json({ error: "Invalid or expired OAuth state cookie." }, 400, {
+          "Set-Cookie": clearOAuthStateCookie(isHttps),
+        });
+      }
+      const redirectUri = `${baseOrigin}/api/v1/auth/oauth/${encodeURIComponent(provider.id)}/callback`;
+      try {
+        const profile = await exchangeOAuthCallback(provider, {
+          code,
+          codeVerifier: savedState.codeVerifier,
+          redirectUri,
+          fetchImpl: overrideOpts?.fetchImpl ?? defaults?.fetchImpl,
+          devProfile:
+            provider.id === "dev"
+              ? {
+                  subject: url.searchParams.get("sub") || undefined,
+                  email: url.searchParams.get("email") || undefined,
+                  displayName: url.searchParams.get("name") || undefined,
+                  suggestedUsername: url.searchParams.get("username") || undefined,
+                }
+              : undefined,
+        });
+        const outcome = handleOAuthIdentity(db, profile);
+        const headers = new Headers();
+        headers.append("Set-Cookie", clearOAuthStateCookie(isHttps));
+        if (outcome.status === "logged_in") {
+          headers.append("Set-Cookie", buildSessionCookie(outcome.sessionToken, isHttps));
+          if (wantsJson) {
+            headers.set("Content-Type", "application/json; charset=utf-8");
+            return new Response(JSON.stringify({ ok: true, status: "logged_in", user: outcome.user, provider: outcome.provider }), {
+              status: 200,
+              headers,
+            });
+          }
+          headers.set("Location", "/");
+          return new Response(null, { status: 302, headers });
+        }
+        if (wantsJson) {
+          headers.set("Content-Type", "application/json; charset=utf-8");
+          return new Response(JSON.stringify({ ok: true, ...outcome }), { status: 202, headers });
+        }
+        headers.set("Location", `/?oauth_signup=${encodeURIComponent(outcome.pendingToken)}`);
+        return new Response(null, { status: 302, headers });
+      } catch (err) {
+        const status = err instanceof OAuthSignupError ? err.status : 502;
+        return json({ error: err instanceof Error ? err.message : "OAuth callback failed." }, status, {
+          "Set-Cookie": clearOAuthStateCookie(isHttps),
+        });
+      }
+    }
+    if (path === "/api/v1/auth/oauth/pending" && method === "GET") {
+      const token = url.searchParams.get("token") || "";
+      const pending = getPendingOAuthSignup(db, token);
+      if (!pending) return json({ error: "OAuth signup link expired or not found." }, 404);
+      return json({ ok: true, pending });
+    }
+    if (path === "/api/v1/auth/oauth/complete" && method === "POST") {
+      const body = (await req.json().catch(() => ({}))) as {
+        token?: string;
+        username?: string;
+        email?: string;
+        password?: string;
+      };
+      try {
+        const done = completeOAuthSignup(db, {
+          token: String(body.token || ""),
+          username: String(body.username || ""),
+          email: body.email ? String(body.email) : undefined,
+          password: String(body.password || ""),
+        });
+        return json(
+          { ok: true, user: done.user, provider: done.provider },
+          201,
+          { "Set-Cookie": buildSessionCookie(done.sessionToken, isHttps) }
+        );
+      } catch (err) {
+        const status = err instanceof OAuthSignupError ? err.status : 500;
+        return json({ error: err instanceof Error ? err.message : "Failed to complete OAuth signup." }, status);
+      }
     }
 
     return json({ error: "Not found." }, 404);

@@ -3,7 +3,6 @@ import { useNavigate } from "@solidjs/router";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import {
   DirectionAwareTabs,
-  NeumorphEyebrow,
   RollingNumber,
   TextureCard,
   TextureCardContent,
@@ -129,11 +128,6 @@ export default function HomePage(props: { initialOverview?: any }) {
         <div class="mswiki-container">
           <div class="grid gap-10 lg:grid-cols-12 lg:items-end">
             <div class="lg:col-span-8 space-y-5">
-              <Show when={config().eyebrowText}>
-                <div class="flex flex-wrap items-center gap-2.5">
-                  <NeumorphEyebrow intent="secondary">{config().eyebrowText}</NeumorphEyebrow>
-                </div>
-              </Show>
               <h1 class="text-3xl font-bold tracking-tight sm:text-5xl text-[var(--ink-primary)] leading-[1.08]">
                 {config().heroTitle}
               </h1>

@@ -1,15 +1,23 @@
 import { Meta, Title } from "@solidjs/meta";
 import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
-import type { IconPreset, UiSkin } from "../../core/site-config.ts";
+import type { DocumentFormat, IconPreset, UiSkin } from "../../core/site-config.ts";
 import { useAuth } from "../components/AppShell.tsx";
+import { FederationAdminWorkbench } from "../components/FederationAdminWorkbench.tsx";
+import { PipelineWorkbench } from "../components/PipelineWorkbench.tsx";
 import { BrandMark } from "../components/ui/brand-mark.tsx";
 import { Badge } from "../components/ui/badge.tsx";
 import { Button } from "../components/ui/button.tsx";
 import { Card } from "../components/ui/card.tsx";
 import { Input, Select, Textarea } from "../components/ui/input.tsx";
-import { BellIcon, GlobeIcon, ShieldCheckIcon, TerminalIcon } from "../components/ui/icons.tsx";
+import { ShieldCheckIcon, TerminalIcon } from "../components/ui/icons.tsx";
 import { useSiteConfig } from "../lib/site-config-context.tsx";
-import { PipelineWorkbench } from "./Pipeline.tsx";
+
+const FORMAT_OPTIONS: Array<{ value: DocumentFormat; label: string; hint: string }> = [
+  { value: "markdown", label: "Markdown", hint: "Default, clean for most readers" },
+  { value: "wikitext", label: "Wikitext", hint: "Classic wiki markup" },
+  { value: "asciidoc", label: "AsciiDoc", hint: "Technical docs markup" },
+  { value: "plaintext", label: "Plain Text", hint: "Unformatted text notes" },
+];
 
 type AdminTab = "setup" | "appearance" | "pipeline" | "inbox";
 
@@ -63,6 +71,7 @@ export default function AdminPage() {
   const [accentPrimary, setAccentPrimary] = createSignal(config().accentPrimary);
   const [accentHeroBase, setAccentHeroBase] = createSignal(config().accentHeroBase);
   const [uiSkin, setUiSkin] = createSignal<UiSkin>(config().uiSkin);
+  const [enabledFormats, setEnabledFormats] = createSignal<DocumentFormat[]>(config().enabledFormats || ["markdown"]);
   const [showFederationBanner, setShowFederationBanner] = createSignal(config().showFederationBanner);
 
   // Config Digest export/import state
@@ -84,7 +93,18 @@ export default function AdminPage() {
     setAccentPrimary(c.accentPrimary);
     setAccentHeroBase(c.accentHeroBase);
     setUiSkin(c.uiSkin);
+    setEnabledFormats(c.enabledFormats?.length ? c.enabledFormats : ["markdown"]);
     setShowFederationBanner(c.showFederationBanner);
+  };
+
+  const toggleFormat = (fmt: DocumentFormat) => {
+    const cur = enabledFormats();
+    if (cur.includes(fmt)) {
+      if (cur.length <= 1) return;
+      setEnabledFormats(cur.filter((f) => f !== fmt));
+    } else {
+      setEnabledFormats([...cur, fmt]);
+    }
   };
 
   createEffect(
@@ -145,6 +165,7 @@ export default function AdminPage() {
           accentPrimary: accentPrimary(),
           accentHeroBase: accentHeroBase(),
           uiSkin: uiSkin(),
+          enabledFormats: enabledFormats(),
           showFederationBanner: showFederationBanner(),
         }),
       });
@@ -205,6 +226,7 @@ export default function AdminPage() {
             accentPrimary: accentPrimary(),
             accentHeroBase: accentHeroBase(),
             uiSkin: uiSkin(),
+            enabledFormats: enabledFormats(),
             showFederationBanner: showFederationBanner(),
           },
         }),
@@ -340,9 +362,9 @@ export default function AdminPage() {
 
   const tabs: Array<{ id: AdminTab; label: string; show: boolean }> = [
     { id: "appearance", label: "Appearance & Config Digest", show: true },
-    { id: "setup", label: "Setup & Discovery", show: isRealAdmin() },
-    { id: "pipeline", label: "Seeding Pipeline", show: isRealAdmin() },
-    { id: "inbox", label: "Federation & Inbox", show: isRealAdmin() },
+    { id: "setup", label: "Setup & Discovery", show: canConfigure() },
+    { id: "pipeline", label: "Seeding Pipeline", show: canConfigure() },
+    { id: "inbox", label: "Federation & Inbox", show: canConfigure() },
   ];
 
   return (
@@ -557,6 +579,44 @@ export default function AdminPage() {
                   </div>
                 </div>
 
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium text-[var(--ink-secondary)]">Allowed Document Formats</span>
+                    <span class="text-[0.68rem] text-[var(--ink-muted)]">
+                      {enabledFormats().length === 1 ? "Selector hidden from readers" : `${enabledFormats().length} formats enabled`}
+                    </span>
+                  </div>
+                  <div class="grid gap-2 sm:grid-cols-2">
+                    <For each={FORMAT_OPTIONS}>
+                      {(opt) => {
+                        const checked = () => enabledFormats().includes(opt.value);
+                        const locked = () => checked() && enabledFormats().length === 1;
+                        return (
+                          <label
+                            class={`flex items-start gap-2 rounded-[var(--radius-control)] border px-3 py-2 text-xs ${
+                              checked()
+                                ? "border-[var(--accent-primary)]/40 bg-[var(--accent-primary-soft)]/50"
+                                : "border-[var(--border-subtle)] bg-[var(--surface-muted)]/40"
+                            } ${locked() ? "cursor-not-allowed opacity-80" : "cursor-pointer"}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked()}
+                              disabled={locked()}
+                              onChange={() => toggleFormat(opt.value)}
+                              class="mt-0.5"
+                            />
+                            <div>
+                              <div class="font-medium text-[var(--ink-primary)]">{opt.label}</div>
+                              <div class="text-[0.68rem] text-[var(--ink-muted)]">{opt.hint}</div>
+                            </div>
+                          </label>
+                        );
+                      }}
+                    </For>
+                  </div>
+                </div>
+
                 <label class="flex items-center gap-2 text-xs text-[var(--ink-secondary)] cursor-pointer">
                   <input
                     type="checkbox"
@@ -705,7 +765,7 @@ export default function AdminPage() {
           </div>
         </Show>
 
-        <Show when={tab() === "setup" && isRealAdmin()}>
+        <Show when={tab() === "setup" && canConfigure()}>
           <div class="space-y-6">
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Card class="p-4">
@@ -733,79 +793,49 @@ export default function AdminPage() {
               <div class="divide-y divide-[var(--border-subtle)] text-sm">
                 <div class="flex items-center justify-between gap-3 py-3">
                   <div>
-                    <div class="font-medium">Admin account active</div>
-                    <div class="text-xs text-[var(--ink-secondary)]">Signed in as <code>{user()?.username}</code>.</div>
+                    <div class="font-medium">{isRealAdmin() ? "Admin account active" : "Demo Admin sandbox active"}</div>
+                    <div class="text-xs text-[var(--ink-secondary)]">
+                      {isRealAdmin() ? <>Signed in as <code>{user()?.username}</code>.</> : <>Previewing owner controls as <code>{demoHandle() || "sandbox"}</code>.</>}
+                    </div>
                   </div>
-                  <Badge variant="verified">Ready</Badge>
+                  <Badge variant={isRealAdmin() ? "verified" : "undocumented"}>{isRealAdmin() ? "Ready" : "Sandbox"}</Badge>
+                </div>
+                <div class="flex items-center justify-between gap-3 py-3">
+                  <div>
+                    <div class="font-medium">Document format clutter guard</div>
+                    <div class="text-xs text-[var(--ink-secondary)]">
+                      Currently allowing: <code>{enabledFormats().join(", ")}</code>.
+                    </div>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => setTab("appearance")}>Configure Formats</Button>
                 </div>
                 <div class="flex items-center justify-between gap-3 py-3">
                   <div>
                     <div class="font-medium">Federation v1.1 descriptor &amp; feeds</div>
                     <div class="text-xs text-[var(--ink-secondary)]"><code>/.well-known/wiki-federation.json</code> active.</div>
                   </div>
-                  <a href="/federation" class="no-underline"><Button variant="outline" size="sm">Manage Peers</Button></a>
+                  <Button variant="outline" size="sm" onClick={() => setTab("inbox")}>Manage Federation</Button>
                 </div>
-                <div class="flex items-center justify-between gap-3 py-3">
-                  <div>
-                    <div class="font-medium">Test notification pipeline</div>
-                    <div class="text-xs text-[var(--ink-secondary)]">Verify inbox / webhook / SMTP alerting.</div>
+                <Show when={isRealAdmin()}>
+                  <div class="flex items-center justify-between gap-3 py-3">
+                    <div>
+                      <div class="font-medium">Test notification pipeline</div>
+                      <div class="text-xs text-[var(--ink-secondary)]">Verify inbox / webhook / SMTP alerting.</div>
+                    </div>
+                    <Button variant="secondary" size="sm" disabled={busy()} onClick={() => void sendTestNotification()}>Send test</Button>
                   </div>
-                  <Button variant="secondary" size="sm" disabled={busy()} onClick={() => void sendTestNotification()}>Send test</Button>
-                </div>
+                </Show>
               </div>
             </Card>
           </div>
         </Show>
 
-        <Show when={tab() === "pipeline" && isRealAdmin()}>
+        <Show when={tab() === "pipeline" && canConfigure()}>
           <PipelineWorkbench />
         </Show>
 
-        <Show when={tab() === "inbox" && isRealAdmin()}>
-          <div class="grid gap-6 lg:grid-cols-12">
-            <Card class="lg:col-span-6 p-5 space-y-4">
-              <h2 class="text-lg font-semibold inline-flex items-center gap-2">
-                <BellIcon class="h-4 w-4 text-[var(--accent-primary)]" /> Notifications ({notifications().length})
-              </h2>
-              <Show when={notifications().length > 0} fallback={<p class="text-xs text-[var(--ink-muted)]">No notifications yet.</p>}>
-                <div class="space-y-2">
-                  <For each={notifications()}>
-                    {(n) => (
-                      <div class="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/60 p-3 space-y-1">
-                        <div class="flex items-center justify-between gap-2">
-                          <span class="text-xs font-semibold">{n.title}</span>
-                          <Badge variant={n.is_read ? "outline" : "undocumented"}>{n.is_read ? "Read" : "Unread"}</Badge>
-                        </div>
-                        <p class="text-xs text-[var(--ink-secondary)]">{n.body}</p>
-                      </div>
-                    )}
-                  </For>
-                </div>
-              </Show>
-            </Card>
-            <Card class="lg:col-span-6 p-5 space-y-4">
-              <h2 class="text-lg font-semibold inline-flex items-center gap-2">
-                <GlobeIcon class="h-4 w-4 text-[var(--accent-verified)]" /> Handshakes ({handshakes().length})
-              </h2>
-              <Show when={handshakes().length > 0} fallback={<p class="text-xs text-[var(--ink-muted)]">No pending handshakes.</p>}>
-                <div class="space-y-2">
-                  <For each={handshakes()}>
-                    {(hs) => (
-                      <div class="rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/60 p-3 space-y-2">
-                        <div class="flex items-center justify-between">
-                          <span class="text-sm font-medium">{hs.peer_name || hs.peer_url}</span>
-                          <Badge variant={hs.status === "approved" ? "verified" : "undocumented"}>{hs.status}</Badge>
-                        </div>
-                        <Show when={hs.status === "pending_local"}>
-                          <Button variant="verified" size="sm" disabled={busy()} onClick={() => void approveHandshake(hs.handshake_id)}>Approve</Button>
-                        </Show>
-                      </div>
-                    )}
-                  </For>
-                </div>
-              </Show>
-            </Card>
-          </div>
+        <Show when={tab() === "inbox" && canConfigure()}>
+          <FederationAdminWorkbench isDemoSandbox={isDemoAdmin()} />
         </Show>
       </Show>
     </div>

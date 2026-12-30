@@ -1,5 +1,8 @@
 export type IconPreset = "graph-constellation" | "graph-mono" | "graph-quad" | "cube" | "book" | "custom";
 export type UiSkin = "modern" | "classic";
+export type DocumentFormat = "markdown" | "wikitext" | "asciidoc" | "plaintext";
+export declare const ALL_DOCUMENT_FORMATS: readonly DocumentFormat[];
+export declare function sanitizeEnabledFormats(val: unknown): DocumentFormat[] | null;
 export interface WikiSiteConfig {
     siteName: string;
     eyebrowText: string;
@@ -11,6 +14,7 @@ export interface WikiSiteConfig {
     accentPrimary: string;
     accentHeroBase: string;
     uiSkin: UiSkin;
+    enabledFormats: DocumentFormat[];
     showFederationBanner: boolean;
     footerDisclaimer: string;
     aboutUrl: string;

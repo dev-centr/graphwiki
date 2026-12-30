@@ -170,7 +170,7 @@ const DEMO_EDGES: Array<[string, string, EdgeType, number]> = [
   ["src:core-refs", "impl:lsm-tree", "documents", 1],
 ];
 
-/** Idempotent brand-neutral seed for the GraphWiki Demo Wiki (Atlas Systems Wiki). */
+/** Idempotent brand-neutral seed for the Graph Wiki Demo instance. */
 export function seedDemoDatabase(db: DatabaseSync): void {
   const existing = (db.prepare("SELECT COUNT(*) AS c FROM pages").get() as { c: number }).c;
   if (existing > 0) return;
@@ -189,7 +189,7 @@ export function seedDemoDatabase(db: DatabaseSync): void {
     const pageId = Number(ins.lastInsertRowid);
     const rev = db
       .prepare("INSERT INTO revisions (page_id, raw_content, summary, author_name, source_kind, size_bytes) VALUES (?, ?, ?, ?, ?, ?)")
-      .run(pageId, p.body, "Initial demo seed", "atlas-seed", "seed", Buffer.byteLength(p.body));
+      .run(pageId, p.body, "Initial demo seed", "demo-seed", "seed", Buffer.byteLength(p.body));
     db.prepare("UPDATE pages SET latest_rev_id = ? WHERE id = ?").run(rev.lastInsertRowid, pageId);
     db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, ?, ?)").run(
       p.slug,
@@ -223,7 +223,7 @@ export function seedDemoDatabase(db: DatabaseSync): void {
       scopeLabel: "Production Cluster v2.4",
       claimSummary: "Pre-Vote prevents split-brain leader disruptions during transient asymmetric network links.",
       verificationStatus: "verified",
-      authorName: "atlas-sre",
+      authorName: "demo-sre",
       authorTier: "maintainer",
     });
   }
