@@ -1,0 +1,531 @@
+import { Meta, Title } from "@solidjs/meta";
+import { useParams } from "@solidjs/router";
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
+import type { DocumentFormat } from "../../core/site-config.ts";
+import { useAuth } from "../../ui-shared/auth-context.tsx";
+import { Skeleton } from "../../ui-modern/components/ui/card.tsx";
+import { useSiteConfig } from "../../ui-modern/lib/site-config-context.tsx";
+import type { EgoEdgeItem, EgoGraphResponse } from "../../ui-modern/lib/types.ts";
+import { useClassicPage } from "../lib/classic-page-context.tsx";
+
+const FORMAT_LABELS: Record<DocumentFormat, string> = {
+  markdown: "Markdown",
+  wikitext: "Wikitext",
+  asciidoc: "AsciiDoc",
+  plaintext: "Plain Text",
+};
+
+const RELATION_LABELS: Record<string, string> = {
+  implements: "Implements",
+  contains: "Includes",
+  configured_by: "Configured by",
+  depends_on: "Depends on",
+  conflicts_with: "Conflicts with",
+  supersedes: "Replaces",
+  documents: "Documented in",
+  observed_in: "Observed in",
+  aliases: "Also known as",
+};
+
+const friendlyRelation = (raw: string) => RELATION_LABELS[raw] || raw.replace(/_/g, " ");
+
+export default function ClassicArticlePage() {
+  const params = useParams();
+  const { user, openAuthModal } = useAuth();
+  const { config } = useSiteConfig();
+  const { setToc, setCurrentSlug, setRightRailExtra } = useClassicPage();
+
+  const [mode, setMode] = createSignal<"read" | "edit" | "history">("read");
+  const [loading, setLoading] = createSignal(false);
+  const [data, setData] = createSignal<any>(null);
+  const [history, setHistory] = createSignal<any[]>([]);
+  const [error, setError] = createSignal<string | null>(null);
+
+  const [editBody, setEditBody] = createSignal("");
+  const [editFormat, setEditFormat] = createSignal<DocumentFormat>("markdown");
+  const [editSummary, setEditSummary] = createSignal("");
+  const [saveMsg, setSaveMsg] = createSignal<string | null>(null);
+
+  const [claimText, setClaimText] = createSignal("");
+  const [claimScope, setClaimScope] = createSignal("v1.0");
+  const [claimStatus, setClaimStatus] = createSignal("observed");
+  const [claimSnippet, setClaimSnippet] = createSignal("");
+  const [claimMsg, setClaimMsg] = createSignal<string | null>(null);
+
+  let textareaRef: HTMLTextAreaElement | undefined;
+
+  const enabledFormats = (): DocumentFormat[] =>
+    config().enabledFormats?.length ? config().enabledFormats : ["markdown"];
+
+  const ego = (): EgoGraphResponse | null => data()?.ego ?? null;
+  const aliases = (): string[] => (ego()?.focus?.metadata?.aliases as string[]) ?? [];
+
+  const loadArticle = async (slug: string) => {
+    setLoading(true);
+    setError(null);
+    setSaveMsg(null);
+    setCurrentSlug(slug);
+    const wantsEdit =
+      typeof window !== "undefined" && new URLSearchParams(window.location.search).get("edit") === "1";
+    setMode(wantsEdit ? "edit" : "read");
+
+    try {
+      const res = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}`);
+      if (!res.ok) {
+        setError(res.status === 404 ? `This page ("${slug.replace(/_/g, " ")}") does not exist yet.` : "Failed to load article.");
+        setData(null);
+        setToc([]);
+        setRightRailExtra(null);
+      } else {
+        const d = await res.json();
+        setData(d);
+        setEditBody(d.page.raw_content || "");
+        const fmts = enabledFormats();
+        const pageFmt = (d.page.content_model || fmts[0]) as DocumentFormat;
+        setEditFormat(fmts.includes(pageFmt) ? pageFmt : fmts[0]);
+        setToc(
+          (d.page.toc || []).map((h: any) => ({
+            id: h.id,
+            text: h.text,
+            level: Number(h.level || 2),
+          }))
+        );
+        setRightRailExtra(() => (
+          <div>
+            <h2 class="vector-rail-heading">Connected Articles</h2>
+            <Show
+              when={d.ego && Object.keys(d.ego.groupedByType || {}).length > 0}
+              fallback={<p style={{ color: "var(--color-subtle)", "font-size": "0.78rem", margin: "0" }}>No linked articles yet.</p>}
+            >
+              <For each={Object.entries(d.ego.groupedByType || {})}>
+                {([edgeType, items]) => (
+                  <div style={{ "margin-bottom": "0.65rem" }}>
+                    <div style={{ "font-size": "0.72rem", "font-weight": "700", color: "var(--color-subtle)", "margin-bottom": "0.2rem" }}>
+                      {friendlyRelation(edgeType)}
+                    </div>
+                    <ul class="vector-tools-list">
+                      <For each={items as EgoEdgeItem[]}>
+                        {(edge) => (
+                          <li>
+                            <a
+                              href={
+                                edge.neighbor.page_slug
+                                  ? `/wiki/${encodeURIComponent(edge.neighbor.page_slug)}`
+                                  : `/explore?focus=${encodeURIComponent(edge.neighbor.node_key)}`
+                              }
+                            >
+                              {edge.direction === "inbound" ? "← " : "→ "}
+                              {edge.neighbor.display_name}
+                            </a>
+                          </li>
+                        )}
+                      </For>
+                    </ul>
+                  </div>
+                )}
+              </For>
+            </Show>
+          </div>
+        ));
+      }
+
+      const hRes = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}/history`);
+      if (hRes.ok) {
+        const hd = await hRes.json();
+        setHistory(hd.revisions || []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  createEffect(
+    () => params.slug || "Distributed_Consensus",
+    (slug) => {
+      if (typeof window === "undefined") return;
+      void loadArticle(slug);
+    }
+  );
+
+  onCleanup(() => {
+    setToc([]);
+    setRightRailExtra(null);
+    setCurrentSlug(undefined);
+  });
+
+  const insertMarkup = (before: string, after: string, fallback: string) => {
+    if (!textareaRef) return;
+    const s = textareaRef.selectionStart;
+    const e = textareaRef.selectionEnd;
+    const sel = editBody().slice(s, e) || fallback;
+    const next = editBody().slice(0, s) + before + sel + after + editBody().slice(e);
+    setEditBody(next);
+    textareaRef.focus();
+  };
+
+  const saveEdit = async (e: Event) => {
+    e.preventDefault();
+    if (!user()) {
+      openAuthModal("login");
+      return;
+    }
+    const slug = params.slug || "Distributed_Consensus";
+    const fmts = enabledFormats();
+    const chosenFormat = fmts.length > 1 && fmts.includes(editFormat()) ? editFormat() : fmts[0];
+    const res = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: data()?.page?.title || slug.replace(/_/g, " "),
+        content: editBody(),
+        contentModel: chosenFormat,
+        summary: editSummary() || "Classic Vector edit",
+      }),
+    });
+    const out = await res.json();
+    if (!res.ok) {
+      setSaveMsg(out.error || "Failed to save.");
+      return;
+    }
+    setSaveMsg("Saved revision!");
+    setEditSummary("");
+    await loadArticle(slug);
+  };
+
+  const submitClaim = async (e: Event) => {
+    e.preventDefault();
+    if (!user()) {
+      openAuthModal("login");
+      return;
+    }
+    const d = data();
+    const res = await fetch("/api/v1/provenance/claims", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pageId: d?.page?.id,
+        nodeId: d?.ego?.focus?.id,
+        claimSummary: claimText(),
+        scopeKey: claimScope(),
+        scopeLabel: claimScope(),
+        verificationStatus: claimStatus(),
+        reproducibleSnippet: claimSnippet(),
+      }),
+    });
+    if (res.ok) {
+      setClaimText("");
+      setClaimSnippet("");
+      setClaimMsg("Version note recorded.");
+      await loadArticle(params.slug || "Distributed_Consensus");
+    } else {
+      const err = await res.json();
+      setClaimMsg(err.error || "Failed to record note.");
+    }
+  };
+
+  const statusClass = (s: string) => {
+    if (s === "verified") return "hybrid-badge-live";
+    if (s === "observed" || s === "undocumented") return "hybrid-badge-warn";
+    if (s === "disputed" || s === "deprecated") return "hybrid-badge-danger";
+    return "hybrid-badge-neutral";
+  };
+
+  return (
+    <article class="mw-body">
+      <Show when={data()?.page}>
+        {(p) => (
+          <>
+            <Title>{p().title} — {config().siteName}</Title>
+            <Meta name="description" content={p().summary || `${p().title} on ${config().siteName}`} />
+          </>
+        )}
+      </Show>
+
+      <Show when={loading()}>
+        <div class="space-y-4 py-2">
+          <Skeleton class="h-9 w-2/3" />
+          <Skeleton class="h-6 w-full" />
+          <Skeleton class="h-4 w-5/6" />
+          <Skeleton class="h-40 w-full" />
+        </div>
+      </Show>
+
+      <Show when={!loading() && error()}>
+        <div class="vector-page-titlebar">
+          <h1 class="firstHeading">{(params.slug || "New Page").replace(/_/g, " ")}</h1>
+          <div class="vector-page-titlebar-meta">
+            <span class="hybrid-badge hybrid-badge-warn">Does not exist</span>
+          </div>
+        </div>
+        <div class="ambox ambox-notice" style={{ "margin-top": "1rem" }}>
+          <div class="ambox-title">This page does not exist yet</div>
+          <p>{error()}</p>
+          <div style={{ display: "flex", gap: "0.5rem", "margin-top": "0.65rem" }}>
+            <button
+              type="button"
+              class="hybrid-btn hybrid-btn-primary"
+              onClick={() => {
+                if (!user()) {
+                  openAuthModal("login");
+                  return;
+                }
+                setData({
+                  page: { title: (params.slug || "New_Article").replace(/_/g, " "), raw_content: "## Overview\n\n", rendered_html: "", categories: [], toc: [] },
+                  ego: null,
+                  claims: [],
+                });
+                setEditBody("## Overview\n\n");
+                setError(null);
+                setMode("edit");
+              }}
+            >
+              {user() ? "Create this page" : "Log in to create"}
+            </button>
+            <a class="hybrid-btn" href="/explore" style={{ "text-decoration": "none" }}>
+              Browse Article Explorer
+            </a>
+          </div>
+        </div>
+      </Show>
+
+      <Show when={!loading() && !error() && data()?.page}>
+        {(p) => (
+          <>
+            <div class="vector-page-titlebar">
+              <h1 class="firstHeading">{p().title}</h1>
+              <div class="vector-page-titlebar-meta">
+                <span class="hybrid-badge hybrid-badge-live">Live Wiki</span>
+                <Show when={ego()?.focus}>
+                  {(f) => <span class="hybrid-badge hybrid-badge-docs">{f().entity_kind.replace(/_/g, " ")}</span>}
+                </Show>
+              </div>
+            </div>
+
+            <div class="vector-page-toolbar" role="navigation" aria-label="Page actions">
+              <ul class="vector-menu-tabs">
+                <li class="selected">
+                  <button type="button" onClick={() => setMode("read")}>Article</button>
+                </li>
+              </ul>
+              <ul class="vector-menu-tabs">
+                <li class={mode() === "read" ? "selected" : ""}>
+                  <button type="button" onClick={() => setMode("read")}>Read</button>
+                </li>
+                <li class={mode() === "edit" ? "selected" : ""}>
+                  <button type="button" onClick={() => setMode("edit")}>{user() ? "Edit source" : "View source"}</button>
+                </li>
+                <li class={mode() === "history" ? "selected" : ""}>
+                  <button type="button" onClick={() => setMode("history")}>View history ({history().length})</button>
+                </li>
+                <Show when={ego()?.focus}>
+                  {(f) => (
+                    <li>
+                      <a href={`/explore?focus=${encodeURIComponent(f().node_key)}`}>Article Explorer</a>
+                    </li>
+                  )}
+                </Show>
+              </ul>
+            </div>
+
+            <div class="mw-sitesub">From {config().siteName}</div>
+            <Show when={aliases().length > 0}>
+              <div class="mw-hatnote">Also known as: {aliases().join(", ")}</div>
+            </Show>
+
+            {/* READ MODE */}
+            <Show when={mode() === "read"}>
+              <div class="mw-parser-output" innerHTML={p().rendered_html || ""} />
+
+              <div class="mw-parser-output">
+                <h2 id="version-notes">Version Notes ({(data()?.claims || []).length})</h2>
+                <Show
+                  when={(data()?.claims || []).length > 0}
+                  fallback={<p style={{ color: "var(--color-subtle)", "font-size": "0.88em" }}>No version notes recorded for this article yet.</p>}
+                >
+                  <div class="space-y-2.5">
+                    <For each={data()?.claims || []}>
+                      {(c: any) => (
+                        <div class="mw-card">
+                          <div style={{ display: "flex", "justify-content": "space-between", "flex-wrap": "wrap", gap: "0.4rem", "margin-bottom": "0.35rem" }}>
+                            <span class={`hybrid-badge ${statusClass(c.verification_status)}`}>{c.verification_status}</span>
+                            <span style={{ "font-family": "var(--mw-mono-font)", "font-size": "0.75rem", color: "var(--color-subtle)" }}>
+                              {c.scope_label || c.scope_key} &middot; {c.observed_at}
+                            </span>
+                          </div>
+                          <p style={{ margin: "0.2rem 0", "font-size": "0.9em" }}>{c.claim_summary}</p>
+                          <Show when={c.reproducible_snippet}>
+                            <pre style={{ "margin-top": "0.45rem" }}><code>{c.reproducible_snippet}</code></pre>
+                          </Show>
+                          <div style={{ "font-size": "0.75rem", color: "var(--color-subtle)" }}>
+                            Observed by <strong>{c.author_name}</strong> ({c.author_tier})
+                          </div>
+                        </div>
+                      )}
+                    </For>
+                  </div>
+                </Show>
+
+                <div class="mw-card" style={{ "margin-top": "1rem" }}>
+                  <h3 style={{ "margin-top": "0" }}>Add a version note</h3>
+                  <form onSubmit={submitClaim} style={{ display: "grid", gap: "0.5rem" }}>
+                    <input
+                      class="mw-input"
+                      required
+                      placeholder="Concise observation..."
+                      value={claimText()}
+                      onInput={(e) => setClaimText(e.currentTarget.value)}
+                    />
+                    <div style={{ display: "grid", "grid-template-columns": "1fr 1fr", gap: "0.5rem" }}>
+                      <input
+                        class="mw-input"
+                        required
+                        placeholder="Version / build scope"
+                        value={claimScope()}
+                        onInput={(e) => setClaimScope(e.currentTarget.value)}
+                      />
+                      <select class="mw-select" value={claimStatus()} onChange={(e) => setClaimStatus(e.currentTarget.value)}>
+                        <option value="observed">observed</option>
+                        <option value="verified">verified</option>
+                        <option value="undocumented">undocumented</option>
+                        <option value="deprecated">deprecated</option>
+                        <option value="disputed">disputed</option>
+                      </select>
+                    </div>
+                    <input
+                      class="mw-input"
+                      placeholder="Optional reproducible command snippet"
+                      value={claimSnippet()}
+                      onInput={(e) => setClaimSnippet(e.currentTarget.value)}
+                    />
+                    <div style={{ display: "flex", "align-items": "center", gap: "0.75rem" }}>
+                      <button type="submit" class="hybrid-btn hybrid-btn-primary">Record note</button>
+                      <Show when={claimMsg()}>
+                        <span style={{ "font-size": "0.82rem", color: "var(--color-subtle)" }}>{claimMsg()}</span>
+                      </Show>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <Show when={(p().categories || []).length > 0}>
+                <div class="catlinks">
+                  <strong>Categories</strong>:{" "}
+                  <ul>
+                    <For each={p().categories}>
+                      {(cat: string) => <li><a href="/explore">{cat}</a></li>}
+                    </For>
+                  </ul>
+                </div>
+              </Show>
+
+              <div class="mw-hybrid-refs">
+                <div>
+                  <strong>Article info:</strong>{" "}
+                  Rev #{history()[0]?.id ?? 0}
+                  <Show when={history()[0]?.created_at}>
+                    <span> &middot; Updated {String(history()[0].created_at).slice(0, 16).replace("T", " ")} UTC</span>
+                  </Show>
+                  <Show when={history()[0]?.author_name}>
+                    <span> by <strong>{history()[0].author_name}</strong></span>
+                  </Show>
+                </div>
+                <Show when={ego()?.focus}>
+                  {(f) => <a href={`/explore?focus=${encodeURIComponent(f().node_key)}`}>Explore connections &rarr;</a>}
+                </Show>
+              </div>
+            </Show>
+
+            {/* EDIT MODE */}
+            <Show when={mode() === "edit"}>
+              <form onSubmit={saveEdit} class="mw-editor-shell">
+                <Show when={!user()}>
+                  <div class="ambox ambox-notice">
+                    <div class="ambox-title">Read-only preview</div>
+                    <p style={{ margin: "0" }}>
+                      Sign in to save edits. Markup supports headings, tables, code blocks, <code>[[Internal_Slug]]</code>, and <code>[[peer:Remote_Slug]]</code> links.
+                    </p>
+                  </div>
+                </Show>
+
+                <div class="mw-editor-toolbar" role="toolbar" aria-label="Formatting toolbar">
+                  <button type="button" class="mw-tool-btn" onClick={() => insertMarkup("**", "**", "bold text")}><strong>B</strong></button>
+                  <button type="button" class="mw-tool-btn" onClick={() => insertMarkup("*", "*", "italic text")}><em>I</em></button>
+                  <button type="button" class="mw-tool-btn" onClick={() => insertMarkup("\n## ", "\n", "Section")}>H2</button>
+                  <button type="button" class="mw-tool-btn" onClick={() => insertMarkup("\n### ", "\n", "Subsection")}>H3</button>
+                  <button type="button" class="mw-tool-btn" onClick={() => insertMarkup("[[", "]]", "Topic_Name")}>[[Link]]</button>
+                  <button type="button" class="mw-tool-btn" onClick={() => insertMarkup("```\n", "\n```", "// code")}>Code</button>
+                  <span style={{ flex: "1" }} />
+                  <Show when={enabledFormats().length > 1}>
+                    <select
+                      class="mw-select"
+                      style={{ height: "1.8rem", "font-size": "0.78rem" }}
+                      value={editFormat()}
+                      onChange={(e) => setEditFormat(e.currentTarget.value as DocumentFormat)}
+                      aria-label="Document format"
+                    >
+                      <For each={enabledFormats()}>
+                        {(fmt) => <option value={fmt}>{FORMAT_LABELS[fmt]}</option>}
+                      </For>
+                    </select>
+                  </Show>
+                </div>
+
+                <textarea
+                  ref={textareaRef}
+                  class="mw-editor-textarea"
+                  value={editBody()}
+                  onInput={(e) => setEditBody(e.currentTarget.value)}
+                  readonly={!user()}
+                />
+
+                <div class="mw-editor-meta">
+                  <label style={{ flex: "1 1 16rem", display: "flex", "flex-direction": "column", gap: "0.2rem", "font-size": "0.8rem" }}>
+                    <span>Edit summary</span>
+                    <input
+                      class="mw-input"
+                      type="text"
+                      value={editSummary()}
+                      onInput={(e) => setEditSummary(e.currentTarget.value)}
+                      placeholder="Briefly describe your change..."
+                    />
+                  </label>
+                  <div style={{ display: "flex", gap: "0.45rem" }}>
+                    <button type="button" class="hybrid-btn" onClick={() => setMode("read")}>Cancel</button>
+                    <button type="submit" class="hybrid-btn hybrid-btn-primary">Save page</button>
+                  </div>
+                </div>
+                <Show when={saveMsg()}>
+                  <p style={{ "margin-top": "0.5rem", "font-size": "0.85rem", color: "var(--color-success)" }}>{saveMsg()}</p>
+                </Show>
+              </form>
+            </Show>
+
+            {/* HISTORY MODE */}
+            <Show when={mode() === "history"}>
+              <Show
+                when={history().length > 0}
+                fallback={<p style={{ color: "var(--color-subtle)", "margin-top": "0.75rem" }}>No revisions recorded yet.</p>}
+              >
+                <ul class="mw-history-list">
+                  <For each={history()}>
+                    {(r: any) => (
+                      <li>
+                        <span class="hybrid-badge hybrid-badge-neutral">#{r.id}</span>
+                        <strong>{String(r.created_at).slice(0, 16).replace("T", " ")} UTC</strong>
+                        <span>&middot; <strong>{r.author_name}</strong></span>
+                        <span class={r.size_delta >= 0 ? "mw-plusminus-pos" : "mw-plusminus-neg"}>
+                          ({r.size_delta >= 0 ? `+${r.size_delta}` : r.size_delta})
+                        </span>
+                        <em>{r.summary || "(no summary)"}</em>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </Show>
+            </Show>
+          </>
+        )}
+      </Show>
+    </article>
+  );
+}

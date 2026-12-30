@@ -33,6 +33,7 @@
     "./ui-modern/styles.css": "./src/ui-modern/styles/app.css",
     "./ui-modern/design-system.css": "./src/ui-modern/styles/design-system.css",
     "./ui-classic": "./src/ui-classic/index.ts",
+    "./ui-classic/styles.css": "./src/ui-classic/styles/vector2022.css",
     "./styles.css": "./src/ui-modern/styles/app.css"
   },
   "files": [

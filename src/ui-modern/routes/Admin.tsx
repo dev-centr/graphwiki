@@ -528,10 +528,10 @@ export default function AdminPage() {
                     </Select>
                   </label>
                   <label class="space-y-1">
-                    <span class="text-xs font-medium text-[var(--ink-secondary)]">UI Skin</span>
+                    <span class="text-xs font-medium text-[var(--ink-secondary)]">Web Interface</span>
                     <Select value={uiSkin()} onChange={(e) => setUiSkin(e.currentTarget.value as UiSkin)}>
-                      <option value="modern">Modern Fluent (Graph UI)</option>
-                      <option value="classic">Classic Vector (2022 Preview)</option>
+                      <option value="modern">Modern Fluent (Full Web Interface)</option>
+                      <option value="classic">Classic Vector 2022 (antora-wiki Interface)</option>
                     </Select>
                   </label>
                 </div>
@@ -623,7 +623,7 @@ export default function AdminPage() {
                     checked={showFederationBanner()}
                     onChange={(e) => setShowFederationBanner(e.currentTarget.checked)}
                   />
-                  Show Wiki Federation banner on homepage
+                  Show Connected Wikis card on homepage
                 </label>
 
                 <div class="flex flex-wrap gap-2 pt-1">

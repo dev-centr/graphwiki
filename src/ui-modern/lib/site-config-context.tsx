@@ -1,6 +1,6 @@
 import { createContext, createSignal, onSettled, useContext, type Accessor } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { DEFAULT_SITE_CONFIG, mergeSiteConfig, type WikiSiteConfig } from "../../core/site-config.ts";
+import { DEFAULT_SITE_CONFIG, mergeSiteConfig, type UiSkin, type WikiSiteConfig } from "../../core/site-config.ts";
 
 export interface SiteConfigContextValue {
   config: Accessor<WikiSiteConfig>;
@@ -13,6 +13,7 @@ export interface SiteConfigContextValue {
   demoHandle: Accessor<string | null>;
   hasDemoOverlay: Accessor<boolean>;
   refreshConfig: () => Promise<void>;
+  setPreviewUi: (skin: UiSkin) => void;
   applyLocalConfigState: (next: {
     config: WikiSiteConfig;
     overrides?: Partial<WikiSiteConfig>;
@@ -24,11 +25,12 @@ export interface SiteConfigContextValue {
 
 const SiteConfigContext = createContext<SiteConfigContextValue>();
 const DEMO_STORAGE_KEY = "graphwiki-demo-overlay";
+const UI_PREVIEW_STORAGE_KEY = "graphwiki-ui-preview";
 
 function applyThemeCss(cfg: WikiSiteConfig): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.setAttribute("data-skin", cfg.uiSkin || "modern");
+  root.setAttribute("data-ui", cfg.uiSkin || "modern");
   if (cfg.accentPrimary) {
     root.style.setProperty("--gw-accent-override", cfg.accentPrimary);
     root.style.setProperty("--accent-primary-fill", cfg.accentPrimary);
@@ -74,28 +76,57 @@ export function SiteConfigProvider(props: { initialConfig?: Partial<WikiSiteConf
     }
   };
 
+  const persistPreviewUi = (skin: UiSkin | null) => {
+    if (typeof window === "undefined") return;
+    try {
+      if (skin) sessionStorage.setItem(UI_PREVIEW_STORAGE_KEY, skin);
+      else sessionStorage.removeItem(UI_PREVIEW_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const readPreviewUi = (): UiSkin | null => {
+    if (typeof window === "undefined") return null;
+    const params = new URLSearchParams(window.location.search);
+    const rawParam = params.get("ui") ?? params.get("skin");
+    if (rawParam === "classic" || rawParam === "modern") {
+      persistPreviewUi(rawParam);
+      return rawParam;
+    }
+    try {
+      const saved = sessionStorage.getItem(UI_PREVIEW_STORAGE_KEY);
+      if (saved === "classic" || saved === "modern") return saved;
+    } catch {
+      // ignore
+    }
+    return null;
+  };
+
+  const applyEffectiveWithPreview = (cfg: WikiSiteConfig): WikiSiteConfig => {
+    const preview = readPreviewUi();
+    return preview ? { ...cfg, uiSkin: preview } : cfg;
+  };
+
+  const setPreviewUi = (skin: UiSkin) => {
+    persistPreviewUi(skin);
+    const next = { ...config(), uiSkin: skin };
+    setConfig(next);
+    applyThemeCss(next);
+  };
+
   const applyLocalConfigState: SiteConfigContextValue["applyLocalConfigState"] = (next) => {
     setConfig(next.config);
     if (next.overrides) setOverrides(next.overrides);
     if (typeof next.isDemoAdmin === "boolean") setIsDemoAdmin(next.isDemoAdmin);
     if (next.demoHandle !== undefined) setDemoHandle(next.demoHandle);
     if (typeof next.hasDemoOverlay === "boolean") setHasDemoOverlay(next.hasDemoOverlay);
+    persistPreviewUi(next.config.uiSkin);
     applyThemeCss(next.config);
     persistLocalOverlay(
       typeof next.isDemoAdmin === "boolean" ? next.isDemoAdmin : isDemoAdmin(),
       next.overrides ?? overrides()
     );
-  };
-
-  const readSkinPreviewParam = (): "modern" | "classic" | null => {
-    if (typeof window === "undefined") return null;
-    const raw = new URLSearchParams(window.location.search).get("skin");
-    return raw === "classic" || raw === "modern" ? raw : null;
-  };
-
-  const applyEffectiveWithPreview = (cfg: WikiSiteConfig): WikiSiteConfig => {
-    const preview = readSkinPreviewParam();
-    return preview ? { ...cfg, uiSkin: preview } : cfg;
   };
 
   const refreshConfig = async () => {
@@ -144,6 +175,7 @@ export function SiteConfigProvider(props: { initialConfig?: Partial<WikiSiteConf
         demoHandle,
         hasDemoOverlay,
         refreshConfig,
+        setPreviewUi,
         applyLocalConfigState,
       }}
     >

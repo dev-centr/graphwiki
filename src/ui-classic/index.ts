@@ -1,8 +1,9 @@
 /**
- * Classic Vector 2022 UI Skin metadata & token preset.
- * Enables GraphWiki instances (including convergence with MediaWiki Vector 2022
- * frontends like antora-supplemental/antora-wiki) to expose skin switching as a
- * first-class Config Digest option.
+ * Classic Vector 2022 Web Interface (@dev-centr/graphwiki/ui-classic).
+ *
+ * Full standalone SolidJS 2.0 web interface reimplementing
+ * antora-supplemental/antora-wiki's MediaWiki Vector 2022 + Hybrid Shell
+ * against the shared @dev-centr/graphwiki engine API.
  */
 export interface ClassicSkinDescriptor {
   id: "classic";
@@ -14,19 +15,26 @@ export interface ClassicSkinDescriptor {
 export const CLASSIC_VECTOR_SKIN: ClassicSkinDescriptor = {
   id: "classic",
   label: "Classic Vector (2022)",
-  description: "Dense encyclopedic layout inspired by MediaWiki Vector 2022 — familiar to long-form wiki editors and compatible with Antora hybrid shells.",
+  description:
+    "Full standalone MediaWiki Vector 2022 web interface reimplementing antora-supplemental/antora-wiki on the shared GraphWiki engine.",
   cssVariables: {
-    "--surface-primary": "#f8f9fa",
-    "--surface-muted": "#eaecf0",
-    "--surface-elevated": "#ffffff",
-    "--surface-subtle": "#e0e3e7",
-    "--ink-primary": "#202122",
-    "--ink-secondary": "#54595d",
-    "--ink-muted": "#72777d",
-    "--border-subtle": "#c8ccd1",
-    "--border-strong": "#a2a9b1",
-    "--radius-panel": "0.25rem",
-    "--radius-card": "0.25rem",
-    "--radius-control": "0.1875rem",
+    "--hybrid-canvas": "#f3f5f8",
+    "--hybrid-elevated": "#ffffff",
+    "--color-base": "#202122",
+    "--color-subtle": "#54595d",
+    "--color-link": "#3366cc",
+    "--border-color-base": "#a2a9b1",
+    "--border-color-subtle": "#c8ccd1",
   },
 };
+
+export { ClassicShell } from "./components/ClassicShell.tsx";
+export { ClassicPageProvider, useClassicPage } from "./lib/classic-page-context.tsx";
+export { default as ClassicHomePage } from "./routes/ClassicHome.tsx";
+export { default as ClassicArticlePage } from "./routes/ClassicArticle.tsx";
+export { default as ClassicExplorePage } from "./routes/ClassicExplore.tsx";
+export { default as ClassicAboutPage } from "./routes/ClassicAbout.tsx";
+export { default as ClassicFederationPage } from "./routes/ClassicFederation.tsx";
+export { AuthProvider, useAuth } from "../ui-shared/auth-context.tsx";
+export { SiteConfigProvider, useSiteConfig } from "../ui-modern/lib/site-config-context.tsx";
+export { default as AdminPage } from "../ui-modern/routes/Admin.tsx";

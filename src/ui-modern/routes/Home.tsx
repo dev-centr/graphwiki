@@ -373,11 +373,12 @@ export default function HomePage(props: { initialOverview?: any }) {
             <div class="space-y-1.5 max-w-2xl">
               <div class="eyebrow inline-flex items-center gap-1.5">
                 <GlobeIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
-                Wiki Federation Protocol
+                Connected Wikis
               </div>
-              <h2 class="text-xl font-bold tracking-tight">Cross-link across independent wikis</h2>
+              <h2 class="text-xl font-bold tracking-tight">Explore related community wikis</h2>
               <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
-                Follow related community wikis with rename-safe links that stay intact even when articles move.
+                Follow links out to trusted sister wikis and technical guides without leaving the trail. Even if a page
+                moves on another site, its link here keeps working.
               </p>
             </div>
             <div class="flex flex-wrap gap-2 shrink-0">

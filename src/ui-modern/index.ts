@@ -1,4 +1,5 @@
 export { AppShell, useAuth } from "./components/AppShell.tsx";
+export { AuthProvider } from "../ui-shared/auth-context.tsx";
 export { SiteConfigProvider, useSiteConfig } from "./lib/site-config-context.tsx";
 export { BrandMark } from "./components/ui/brand-mark.tsx";
 export { Badge, badgeVariants } from "./components/ui/badge.tsx";

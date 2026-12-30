@@ -46,9 +46,14 @@ const FEATURES = [
 
 const ARCH_CARDS = [
   {
+    eyebrow: "Engine vs. Interfaces",
+    title: "Two complete web interfaces, one engine",
+    body: "GraphWiki's core engine owns only the data model, SQL storage, parsers, graph projections, federation, and auth. Both Modern Fluent and Classic Vector 2022 (reimplementing antora-wiki's MediaWiki interface) are full, separate web interfaces — never just a CSS reskin.",
+  },
+  {
     eyebrow: "Projection Rules",
     title: "Multi-slice hierarchy projections",
-    body: "Tier-1 Entry-Point anchors keep global trees readable. Contextual edges (depends_on, conflicts_with, supersedes) stay quiet in slice trees and light up immediately inside the node-centric Ego-Graph Vantage panel.",
+    body: "Entry-point anchors keep global trees readable. Cross-cutting links (depends on, conflicts with, replaces) stay quiet in top-level trees and light up immediately inside each article's Connected Articles panel.",
   },
   {
     eyebrow: "Verification & Scope",
@@ -257,8 +262,9 @@ export default function App(props: { demoUrl: string }) {
                   A graph-powered wiki engine readers actually enjoy.
                 </h1>
                 <p class="max-w-xl text-base leading-relaxed text-[var(--ink-secondary)] sm:text-lg">
-                  Clean reader-first UI, isolated owner tooling, multi-backend SQL storage, rename-safe federation, and
-                  an interactive <strong>Demo Admin</strong> sandbox with version-signed config digests.
+                  One decoupled engine — data model, parsers, graph projections, federation, and auth — powering{" "}
+                  <strong>two complete web interfaces</strong> (Modern Fluent and Classic Vector 2022) plus an
+                  interactive <strong>Demo Admin</strong> sandbox with version-signed config digests.
                 </p>
                 <div class="flex flex-wrap gap-3 pt-1">
                   <Button size="lg" onClick={() => selectTab("demos")}>
@@ -342,14 +348,15 @@ export default function App(props: { demoUrl: string }) {
             </QuadBeamCard>
           </section>
 
-          {/* UI Themes Decision Section (with real screenshots — placed directly under Federation) */}
+          {/* Two Complete Web Interfaces Decision Section (with real screenshots — placed directly under Federation) */}
           <section class="mswiki-container py-12 space-y-6">
             <div class="flex flex-wrap items-end justify-between gap-3">
               <div class="space-y-1.5 max-w-2xl">
-                <div class="eyebrow">UI Themes</div>
-                <h2 class="text-2xl font-bold tracking-tight">Pick the reader layout that fits your audience</h2>
+                <div class="eyebrow">Two Complete Web Interfaces</div>
+                <h2 class="text-2xl font-bold tracking-tight">One engine, two distinct web interfaces</h2>
                 <p class="text-sm text-[var(--ink-secondary)]">
-                  Themes change only visual presentation and switch cleanly per instance or Config Digest.
+                  The core engine handles only data, parsers, search, graph views, federation, and auth. Choose between
+                  two completely separate web interfaces — not a CSS reskin — powered by that exact same engine.
                 </p>
               </div>
               <Button variant="ghost" size="sm" onClick={() => selectTab("demos")}>
@@ -362,20 +369,24 @@ export default function App(props: { demoUrl: string }) {
                 <div class="aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
                   <img
                     src="/previews/theme-modern.png"
-                    alt="Modern Fluent GraphWiki theme screenshot"
+                    alt="Modern Fluent GraphWiki web interface screenshot"
                     class="h-full w-full object-cover object-top"
                   />
                 </div>
                 <div class="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div class="space-y-1.5">
-                    <h3 class="text-lg font-semibold tracking-tight">Modern Fluent</h3>
+                    <div class="flex items-center justify-between gap-2">
+                      <h3 class="text-lg font-semibold tracking-tight">Modern Fluent</h3>
+                      <Badge variant="outline">ui-modern</Badge>
+                    </div>
                     <p class="text-sm text-[var(--ink-secondary)]">
-                      Clean, neutral surface hierarchy with approachable cards, generous whitespace, and a focused reader flow.
+                      A clean, card-based web interface with neutral Fluent grays, focused reader flow, solo Article of
+                      the Day reveal, and an approachable Article Explorer.
                     </p>
                   </div>
                   <div>
-                    <a href={`${props.demoUrl}/?skin=modern`} target="_blank" rel="noopener noreferrer" class="no-underline">
-                      <Button variant="outline" size="sm">Launch Modern Demo ↗</Button>
+                    <a href={`${props.demoUrl}/?ui=modern`} target="_blank" rel="noopener noreferrer" class="no-underline">
+                      <Button variant="outline" size="sm">Launch Modern Interface ↗</Button>
                     </a>
                   </div>
                 </div>
@@ -385,20 +396,25 @@ export default function App(props: { demoUrl: string }) {
                 <div class="aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
                   <img
                     src="/previews/theme-classic.png"
-                    alt="Classic Vector 2022 GraphWiki theme screenshot"
+                    alt="Classic Vector 2022 GraphWiki web interface screenshot"
                     class="h-full w-full object-cover object-top"
                   />
                 </div>
                 <div class="p-5 flex-1 flex flex-col justify-between gap-4">
                   <div class="space-y-1.5">
-                    <h3 class="text-lg font-semibold tracking-tight">Classic Vector (2022)</h3>
+                    <div class="flex items-center justify-between gap-2">
+                      <h3 class="text-lg font-semibold tracking-tight">Classic Vector (2022)</h3>
+                      <Badge variant="outline">ui-classic</Badge>
+                    </div>
                     <p class="text-sm text-[var(--ink-secondary)]">
-                      Dense encyclopedic borders, serif display headings, and familiar MediaWiki-inspired structure for long-form editors.
+                      A full reimplementation of <code>antora-wiki</code>&apos;s MediaWiki Vector 2022 interface —
+                      3-column layout, left Contents/Explore sidebar, serif headings, Wikipedia-style tabs, Infoboxes,
+                      and sticky right Appearance &amp; Tools rail.
                     </p>
                   </div>
                   <div>
-                    <a href={`${props.demoUrl}/?skin=classic`} target="_blank" rel="noopener noreferrer" class="no-underline">
-                      <Button variant="outline" size="sm">Launch Classic Demo ↗</Button>
+                    <a href={`${props.demoUrl}/?ui=classic`} target="_blank" rel="noopener noreferrer" class="no-underline">
+                      <Button variant="outline" size="sm">Launch Classic Interface ↗</Button>
                     </a>
                   </div>
                 </div>
@@ -416,9 +432,10 @@ export default function App(props: { demoUrl: string }) {
                 </div>
                 <h2 class="text-2xl font-bold tracking-tight">Extend the engine without bloating core</h2>
                 <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
-                  Unlike themes (which only change how pages look), <strong>extensions</strong> add routes, markup
-                  transforms, admin tabs, and external doc-site bridges through the <code>GraphWikiExtension</code>{" "}
-                  API — including our flagship <strong>Antora 3 Docs</strong> integration.
+                  Unlike web interfaces (which render the entire wiki UI), <strong>extensions</strong> add routes,
+                  markup transforms, admin tabs, and external doc-site bridges through the{" "}
+                  <code>GraphWikiExtension</code> API — including our flagship <strong>Antora 3 Docs</strong>{" "}
+                  integration.
                 </p>
               </div>
               <div class="flex flex-wrap gap-2 shrink-0">
@@ -435,10 +452,11 @@ export default function App(props: { demoUrl: string }) {
           <div class="mswiki-container py-10 sm:py-14 space-y-8">
             <div class="max-w-3xl space-y-2 border-b border-[var(--border-subtle)] pb-6">
               <div class="eyebrow">Live Demos</div>
-              <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Choose a theme or flagship integration</h1>
+              <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Choose a web interface or flagship integration</h1>
               <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
-                Explore the standalone reader UI in either theme, or inspect the flagship two-in-one{" "}
-                <strong>Antora 3 Docs + GraphWiki</strong> integration that is co-instanced up front for documentation teams.
+                Explore either complete web interface powered by the same GraphWiki engine, or inspect the flagship
+                two-in-one <strong>Antora 3 Docs + GraphWiki</strong> integration that is co-instanced up front for
+                documentation teams.
               </p>
             </div>
 
@@ -456,13 +474,13 @@ export default function App(props: { demoUrl: string }) {
                   <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
                       <h2 class="text-lg font-semibold">Modern Fluent</h2>
-                      <Badge variant="outline">Theme</Badge>
+                      <Badge variant="outline">Interface</Badge>
                     </div>
                     <p class="text-xs leading-relaxed text-[var(--ink-secondary)]">
                       Best for community knowledge bases and everyday readers who want clean cards, soft neutral grays, and calm typography.
                     </p>
                   </div>
-                  <a href={`${props.demoUrl}/?skin=modern`} target="_blank" rel="noopener noreferrer" class="no-underline">
+                  <a href={`${props.demoUrl}/?ui=modern`} target="_blank" rel="noopener noreferrer" class="no-underline">
                     <Button class="w-full" size="sm">Open Modern Demo ↗</Button>
                   </a>
                 </div>
@@ -481,13 +499,13 @@ export default function App(props: { demoUrl: string }) {
                   <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
                       <h2 class="text-lg font-semibold">Classic Vector (2022)</h2>
-                      <Badge variant="outline">Theme</Badge>
+                      <Badge variant="outline">Interface</Badge>
                     </div>
                     <p class="text-xs leading-relaxed text-[var(--ink-secondary)]">
-                      Best for high-density encyclopedic editing and teams migrating from traditional MediaWiki Vector layouts.
+                      Full reimplementation of <code>antora-wiki</code>&apos;s MediaWiki Vector 2022 interface — 3-column layout, left Contents/Explore rail, Infoboxes, and Appearance tools.
                     </p>
                   </div>
-                  <a href={`${props.demoUrl}/?skin=classic`} target="_blank" rel="noopener noreferrer" class="no-underline">
+                  <a href={`${props.demoUrl}/?ui=classic`} target="_blank" rel="noopener noreferrer" class="no-underline">
                     <Button variant="secondary" class="w-full" size="sm">Open Classic Demo ↗</Button>
                   </a>
                 </div>
@@ -562,7 +580,7 @@ export default function App(props: { demoUrl: string }) {
               <div class="space-y-1">
                 <h2 class="text-base font-semibold">Want to customize branding &amp; test Config Digests?</h2>
                 <p class="text-xs text-[var(--ink-secondary)]">
-                  Launch a private Demo Admin overlay to swap icons, colors, themes, or allowed document formats and export a signed digest.
+                  Launch a private Demo Admin overlay to swap icons, colors, web interface, or allowed document formats and export a signed digest.
                 </p>
               </div>
               <a href={`${props.demoUrl}/admin?tab=appearance`} target="_blank" rel="noopener noreferrer" class="no-underline shrink-0">
@@ -582,8 +600,9 @@ export default function App(props: { demoUrl: string }) {
               </div>
               <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Optional integrations &amp; extension hooks</h1>
               <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
-                Themes only control visual presentation. Extensions add routes, markup transforms, owner console tabs,
-                and external documentation bridges via the <code>GraphWikiExtension</code> contract.
+                Web interfaces render the wiki UI on top of the shared core engine. Extensions add routes, markup
+                transforms, owner console tabs, and external documentation bridges via the{" "}
+                <code>GraphWikiExtension</code> contract.
               </p>
             </div>
 
