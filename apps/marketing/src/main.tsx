@@ -2,7 +2,12 @@ import { render } from "@solidjs/web";
 import "@dev-centr/graphwiki/styles.css";
 import App from "./App.tsx";
 
-const demoUrl = import.meta.env.VITE_DEMO_URL || "http://localhost:4351";
+const demoUrl =
+  import.meta.env.VITE_DEMO_URL ||
+  (typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+    ? "http://localhost:4351"
+    : "https://demo.graphwiki.dev");
 
 // WebMCP Band A registration (feature-detected)
 if (typeof document !== "undefined" && (document as any).modelContext?.registerTool) {

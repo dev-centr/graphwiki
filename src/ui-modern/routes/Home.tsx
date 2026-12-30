@@ -14,6 +14,7 @@ import { Card, QuadBeamCard, Skeleton } from "../components/ui/card.tsx";
 import { ArrowRightIcon, FeaturedStarIcon, FocusIcon, GlobeIcon, SearchIcon } from "../components/ui/icons.tsx";
 import { useSiteConfig } from "../lib/site-config-context.tsx";
 import { AotdRevealCurtain, type AotdRevealCurtainProps } from "../../ui-shared/AotdRevealCurtain.tsx";
+import { HeroWaterRippleBackdrop } from "../../ui-shared/HeroWaterRippleBackdrop.tsx";
 
 function TopicMapBackdrop() {
   return (
@@ -73,6 +74,7 @@ function formatFeaturedDate(isoDate?: string | null): string {
 export default function HomePage(props: {
   initialOverview?: any;
   aotdCurtain?: Pick<AotdRevealCurtainProps, "lottieData" | "headline" | "subtitle" | "layout">;
+  heroBackdrop?: "water-ripple";
 }) {
   const navigate = useNavigate();
   const { config } = useSiteConfig();
@@ -145,8 +147,11 @@ export default function HomePage(props: {
       <Title>{config().siteName}</Title>
       <Meta name="description" content={config().heroSubtitle} />
 
-      <section class="mswiki-hero-wash border-b border-[var(--border-subtle)] py-12 sm:py-16">
-        <div class="mswiki-container">
+      <section class="mswiki-hero-wash relative overflow-hidden border-b border-[var(--border-subtle)] py-12 sm:py-16">
+        <Show when={props.heroBackdrop === "water-ripple"}>
+          <HeroWaterRippleBackdrop />
+        </Show>
+        <div class="mswiki-container relative z-10">
           <div class="grid gap-10 lg:grid-cols-12 lg:items-end">
             <div class="lg:col-span-8 space-y-5">
               <h1 class="text-3xl font-bold tracking-tight sm:text-5xl text-[var(--ink-primary)] leading-[1.08]">

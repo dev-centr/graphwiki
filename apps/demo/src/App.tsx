@@ -65,7 +65,13 @@ function HomeSwitch() {
   return (
     <Show
       when={isClassic()}
-      fallback={<HomePage initialOverview={ssrOverview()} aotdCurtain={DEMO_AOTD_CURTAIN} />}
+      fallback={
+        <HomePage
+          initialOverview={ssrOverview()}
+          aotdCurtain={DEMO_AOTD_CURTAIN}
+          heroBackdrop="water-ripple"
+        />
+      }
     >
       <ClassicHomePage initialOverview={ssrOverview()} aotdCurtain={DEMO_AOTD_CURTAIN} />
     </Show>

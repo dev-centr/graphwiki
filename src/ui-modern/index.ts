@@ -21,3 +21,5 @@ export { AotdRevealCurtain } from "../ui-shared/AotdRevealCurtain.tsx";
 export type { AotdRevealCurtainProps } from "../ui-shared/AotdRevealCurtain.tsx";
 export { CAVEMAN_SEARCH_LOTTIE } from "../ui-shared/caveman-search.lottie.ts";
 export { BLUE_WHALE_BREACH_LOTTIE } from "../ui-shared/blue-whale-breach.lottie.ts";
+export { HERO_WATER_RIPPLE_LOTTIE } from "../ui-shared/hero-water-ripple.lottie.ts";
+export { HeroWaterRippleBackdrop } from "../ui-shared/HeroWaterRippleBackdrop.tsx";

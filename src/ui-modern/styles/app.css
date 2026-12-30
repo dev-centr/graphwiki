@@ -35,6 +35,29 @@
     background-image: var(--surface-ambient-wash);
   }
 
+  /* Subtle off-center water-drop ripple backdrop for the demo hero, fading to 0 opacity at the bottom edge */
+  .gw-hero-water-backdrop {
+    opacity: 0.5;
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.94) 0%,
+      rgba(0, 0, 0, 0.8) 54%,
+      rgba(0, 0, 0, 0.24) 82%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.94) 0%,
+      rgba(0, 0, 0, 0.8) 54%,
+      rgba(0, 0, 0, 0.24) 82%,
+      transparent 100%
+    );
+  }
+
+  .dark .gw-hero-water-backdrop {
+    opacity: 0.42;
+  }
+
   /* Conjoined hero search button: darker Windows-blue with left conic arc-length (azure) + right radial (emerald-teal) with swapped stops */
   .mswiki-hero-search-btn {
     position: relative;

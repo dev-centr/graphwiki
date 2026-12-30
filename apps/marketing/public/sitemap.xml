@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://graphwiki.devcentr.org/</loc></url>
+  <url><loc>https://graphwiki.dev/</loc></url>
+  <url><loc>https://graphwiki.dev/?tab=demos</loc></url>
+  <url><loc>https://graphwiki.dev/?tab=extensions</loc></url>
+  <url><loc>https://graphwiki.dev/?tab=databases</loc></url>
+  <url><loc>https://graphwiki.dev/?tab=backups</loc></url>
+  <url><loc>https://graphwiki.dev/?tab=pricing</loc></url>
+  <url><loc>https://graphwiki.dev/?tab=pipeline</loc></url>
+  <url><loc>https://graphwiki.dev/?tab=architecture</loc></url>
+  <url><loc>https://graphwiki.dev/?tab=federation</loc></url>
 </urlset>

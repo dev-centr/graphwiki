@@ -16,9 +16,10 @@ import {
 } from "@dev-centr/graphwiki/ui-modern";
 import { BackupProviderIcons } from "./components/BackupProviderIcons";
 import { DatabaseProviderIcons } from "./components/DatabaseProviderIcons";
+import { PricingCalculator } from "./components/PricingCalculator";
 import { ThemeCompareSlider } from "./components/ThemeCompareSlider";
 
-type MarketingTab = "overview" | "demos" | "extensions" | "databases" | "backups" | "pipeline" | "architecture" | "federation";
+type MarketingTab = "overview" | "demos" | "extensions" | "databases" | "backups" | "pricing" | "pipeline" | "architecture" | "federation";
 
 interface FeatureCardItem {
   eyebrow: string;
@@ -293,7 +294,7 @@ export default function App(props: { demoUrl: string }) {
     if (typeof document !== "undefined") {
       setDark(document.documentElement.classList.contains("dark"));
       const q = new URLSearchParams(window.location.search).get("tab");
-      if (q === "overview" || q === "demos" || q === "extensions" || q === "databases" || q === "backups" || q === "pipeline" || q === "architecture" || q === "federation") {
+      if (q === "overview" || q === "demos" || q === "extensions" || q === "databases" || q === "backups" || q === "pricing" || q === "pipeline" || q === "architecture" || q === "federation") {
         setTab(q);
       }
     }
@@ -325,6 +326,7 @@ export default function App(props: { demoUrl: string }) {
     { id: "extensions", label: "Extensions" },
     { id: "databases", label: "Databases" },
     { id: "backups", label: "Backups" },
+    { id: "pricing", label: "Pricing" },
     { id: "pipeline", label: "Seeding Pipeline" },
     { id: "architecture", label: "Architecture" },
     { id: "federation", label: "Federation v1.1" },
@@ -346,7 +348,7 @@ export default function App(props: { demoUrl: string }) {
               </span>
             </button>
 
-            <nav class="hidden xl:flex items-center gap-1" aria-label="Product sections">
+            <nav class="hidden xl:flex items-center gap-0.5" aria-label="Product sections">
               <For each={navItems}>
                 {(item) => {
                   const active = () => tab() === item.id;
@@ -354,7 +356,7 @@ export default function App(props: { demoUrl: string }) {
                     <button
                       type="button"
                       onClick={() => selectTab(item.id)}
-                      class={`cursor-pointer rounded-[var(--radius-control)] px-2.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${
+                      class={`cursor-pointer rounded-[var(--radius-control)] px-2 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${
                         active()
                           ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                           : "text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]"
@@ -1012,6 +1014,11 @@ export default function App(props: { demoUrl: string }) {
           </div>
         </Show>
 
+        {/* PRICING & ENTERPRISE LICENSING */}
+        <Show when={tab() === "pricing"}>
+          <PricingCalculator />
+        </Show>
+
         {/* SEEDING PIPELINE */}
         <Show when={tab() === "pipeline"}>
           <div class="mswiki-container py-10 sm:py-14 space-y-6">
@@ -1129,10 +1136,14 @@ export default function App(props: { demoUrl: string }) {
 
       <footer class="border-t border-[var(--border-subtle)] bg-[var(--surface-muted)]/60 py-8">
         <div class="mswiki-container flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between text-xs text-[var(--ink-secondary)]">
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <BrandMark preset="graph-constellation" class="h-5 w-5" gradId="gw-mkt-ftr" />
             <span class="font-semibold text-[var(--ink-primary)]">GraphWiki</span>
-            <span>· Brand Guardian License 1.0</span>
+            <span>· A <a href="https://devcentr.org/graphwiki" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent-primary)] underline-offset-2 hover:underline">DevCentr</a> product</span>
+            <span>·</span>
+            <a href="mailto:support@graphwiki.dev" class="hover:text-[var(--accent-primary)]">support@graphwiki.dev</a>
+            <span>·</span>
+            <a href="mailto:enterprise@graphwiki.dev" class="hover:text-[var(--accent-primary)]">enterprise@graphwiki.dev</a>
           </div>
           <div class="flex flex-wrap gap-x-4 gap-y-1">
             <a href="https://antora-supplemental.org" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent-primary)]">Antora Supplemental</a>
