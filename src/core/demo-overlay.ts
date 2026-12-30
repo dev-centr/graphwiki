@@ -83,6 +83,7 @@ export class DemoOverlayStore {
       "accentPrimary",
       "accentHeroBase",
       "uiSkin",
+      "enabledFormats",
       "showFederationBanner",
       "footerDisclaimer",
       "aboutUrl",

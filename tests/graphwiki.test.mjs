@@ -82,22 +82,29 @@ test("Demo Admin overlay isolates customizations per session and exports/imports
   const cookie = (startRes.headers.get("set-cookie") || "").split(";")[0];
   assert.ok(cookie.startsWith("gw_demo_session="));
 
-  // 2. Customize branding ONLY in Alice's demo overlay
+  // 2. Customize branding + enabledFormats ONLY in Alice's demo overlay
   const putRes = await api(
     new Request("http://demo.test/api/v1/site/config", {
       method: "PUT",
       headers: { "Content-Type": "application/json", Cookie: cookie },
-      body: JSON.stringify({ siteName: "Alice Custom Wiki", accentPrimary: "#1b5e20", iconPreset: "cube" }),
+      body: JSON.stringify({
+        siteName: "Alice Custom Wiki",
+        accentPrimary: "#1b5e20",
+        iconPreset: "cube",
+        enabledFormats: ["markdown", "wikitext"],
+      }),
     })
   );
   assert.equal(putRes.status, 200);
   const putJson = await putRes.json();
   assert.equal(putJson.scope, "demo_overlay");
   assert.equal(putJson.config.siteName, "Alice Custom Wiki");
+  assert.deepEqual(putJson.config.enabledFormats, ["markdown", "wikitext"]);
 
   // 3. Anonymous reader still sees untouched base config
   const anonCfg = await (await api(new Request("http://demo.test/api/v1/site/config"))).json();
   assert.equal(anonCfg.config.siteName, "Graph Wiki Demo");
+  assert.deepEqual(anonCfg.config.enabledFormats, ["markdown"]);
   assert.equal(anonCfg.isDemoAdmin, false);
 
   // 4. Alice sees her customized overlay
@@ -105,6 +112,7 @@ test("Demo Admin overlay isolates customizations per session and exports/imports
     await api(new Request("http://demo.test/api/v1/site/config", { headers: { Cookie: cookie } }))
   ).json();
   assert.equal(aliceCfg.config.siteName, "Alice Custom Wiki");
+  assert.deepEqual(aliceCfg.config.enabledFormats, ["markdown", "wikitext"]);
   assert.equal(aliceCfg.isDemoAdmin, true);
   assert.equal(aliceCfg.hasDemoOverlay, true);
 
@@ -142,7 +150,7 @@ test("Demo Admin overlay isolates customizations per session and exports/imports
     )
   ).json();
   assert.equal(inspectRes.canApply, true);
-  assert.equal(inspectRes.willImport.length, 3);
+  assert.equal(inspectRes.willImport.length, 4);
 
   const applyRes = await api(
     new Request("http://demo.test/api/v1/config/digest/apply", {
