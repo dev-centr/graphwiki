@@ -339,12 +339,26 @@ export function renderWikiMarkup(raw, opts) {
     const normalized = (raw || "").replace(/\r\n/g, "\n");
     if (model === "plaintext") {
         const html = `<pre class="wiki-plaintext"><code>${escapeHtml(normalized)}</code></pre>`;
-        return { html, toc: [], plainText: normalized.trim(), internalLinks: [], peerLinks: [], metadata: {}, categories: [] };
+        return {
+            html,
+            toc: [],
+            plainText: normalized.trim(),
+            internalLinks: [],
+            peerLinks: [],
+            isDisambiguation: false,
+            hatnotes: [],
+            metadata: {},
+            categories: [],
+        };
     }
     const toc = [];
     const internalLinks = new Set();
     const peerLinks = [];
     const categories = new Set();
+    const hatnotes = [];
+    let isDisambiguation = /\{\{\s*(?:disambiguation|disambig)\s*(?:\|[^}]*)?\}\}/i.test(normalized) ||
+        /<!--\s*disambiguation\s*-->/i.test(normalized) ||
+        /^>\s*\[!DISAMBIGUATION\]/im.test(normalized);
     let metadata = {};
     const vars = new Map();
     const renderInline = (text) => {
@@ -628,7 +642,7 @@ export function renderWikiMarkup(raw, opts) {
             html = html.replace("\u0000CMK_TOC\u0000", tocHtml);
         }
         const plainText = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-        return { html, toc, plainText, internalLinks: Array.from(internalLinks), peerLinks, metadata, categories: Array.from(categories) };
+        return { html, toc, plainText, internalLinks: Array.from(internalLinks), peerLinks, isDisambiguation, hatnotes, metadata, categories: Array.from(categories) };
     }
     if (model === "asciidoc") {
         const attrs = new Map();
@@ -749,7 +763,7 @@ export function renderWikiMarkup(raw, opts) {
         });
         const html = out.join("\n");
         const plainText = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-        return { html, toc, plainText, internalLinks: Array.from(internalLinks), peerLinks, metadata, categories: Array.from(categories) };
+        return { html, toc, plainText, internalLinks: Array.from(internalLinks), peerLinks, isDisambiguation, hatnotes, metadata, categories: Array.from(categories) };
     }
     // Default: Markdown / Wikitext
     let source = normalized;
@@ -790,6 +804,42 @@ export function renderWikiMarkup(raw, opts) {
             i++;
             continue;
         }
+        // Strip standalone disambiguation markers (flag is already set)
+        if (/^\s*\{\{\s*(?:disambiguation|disambig)\s*(?:\|[^}]*)?\}\}\s*$/i.test(line) ||
+            /^\s*<!--\s*disambiguation\s*-->\s*$/i.test(line)) {
+            isDisambiguation = true;
+            i++;
+            continue;
+        }
+        // Safe standalone hatnote templates
+        const tplMatch = line.trim().match(/^\{\{\s*(hatnote|distinguish|main|see_also)\s*\|([^}]*)\}\}$/i);
+        if (tplMatch) {
+            const kind = tplMatch[1].toLowerCase();
+            const parts = tplMatch[2].split("|").map((p) => p.trim()).filter(Boolean);
+            let rawNote = "";
+            if (kind === "hatnote") {
+                rawNote = parts.join(" | ");
+            }
+            else if (kind === "distinguish" && parts[0]) {
+                const target = parts[1] ? `[[${parts[0]}|${parts[1]}]]` : `[[${parts[0]}]]`;
+                rawNote = `Not to be confused with ${target}.`;
+            }
+            else if (kind === "main" && parts[0]) {
+                const target = parts[1] ? `[[${parts[0]}|${parts[1]}]]` : `[[${parts[0]}]]`;
+                rawNote = `Main article: ${target}`;
+            }
+            else if (kind === "see_also" && parts[0]) {
+                const links = parts.slice(0, 2).map((p) => `[[${p}]]`);
+                rawNote = `See also: ${links.join(" and ")}`;
+            }
+            if (rawNote) {
+                const noteHtml = renderInline(rawNote);
+                hatnotes.push(rawNote);
+                out.push(`<div class="wiki-hatnote">${noteHtml}</div>`);
+            }
+            i++;
+            continue;
+        }
         const mdHeading = line.match(/^(#{2,4})\s+(.+)$/);
         const wikiHeading = line.match(/^(={2,4})\s*(.+?)\s*\1\s*$/);
         if (mdHeading || wikiHeading) {
@@ -808,12 +858,15 @@ export function renderWikiMarkup(raw, opts) {
                 i++;
             }
             const first = quoteLines[0] || "";
+            const isDisambigCallout = /^\[!DISAMBIGUATION\]/i.test(first);
+            if (isDisambigCallout)
+                isDisambiguation = true;
             const isWarn = /^\[!(WARNING|CAUTION|IMPORTANT)\]/i.test(first);
             const body = quoteLines
                 .filter((l, idx) => !(idx === 0 && /^\[![A-Z]+\]/i.test(l)))
                 .map((l) => renderInline(l))
                 .join("<br />");
-            out.push(`<div class="wiki-callout${isWarn ? " wiki-callout-warn" : ""}">${body}</div>`);
+            out.push(`<div class="wiki-callout${isWarn ? " wiki-callout-warn" : isDisambigCallout ? " wiki-callout-disambig" : ""}">${body}</div>`);
             continue;
         }
         if (line.includes("|") && i + 1 < lines.length && /^\s*\|?[\s:\-|]+\|[\s:\-|]*$/.test(lines[i + 1])) {
@@ -861,6 +914,8 @@ export function renderWikiMarkup(raw, opts) {
             lines[i].trim() &&
             !lines[i].startsWith("```") &&
             !lines[i].startsWith(">") &&
+            !/^\s*\{\{\s*(?:disambiguation|disambig|hatnote|distinguish|main|see_also)\b/i.test(lines[i]) &&
+            !/^\s*<!--\s*disambiguation\s*-->\s*$/i.test(lines[i]) &&
             !/^#{2,4}\s+/.test(lines[i]) &&
             !/^={2,4}\s/.test(lines[i]) &&
             !/^\s*[-*]\s+/.test(lines[i]) &&
@@ -873,5 +928,5 @@ export function renderWikiMarkup(raw, opts) {
     }
     const html = out.join("\n");
     const plainText = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-    return { html, toc, plainText, internalLinks: Array.from(internalLinks), peerLinks, metadata, categories: Array.from(categories) };
+    return { html, toc, plainText, internalLinks: Array.from(internalLinks), peerLinks, isDisambiguation, hatnotes, metadata, categories: Array.from(categories) };
 }

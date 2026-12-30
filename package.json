@@ -48,6 +48,10 @@
       "types": "./dist/core/graph.d.ts",
       "default": "./dist/core/graph.js"
     },
+    "./disambiguation": {
+      "types": "./dist/core/disambiguation.d.ts",
+      "default": "./dist/core/disambiguation.js"
+    },
     "./featured-daily": {
       "types": "./dist/core/featured-daily.d.ts",
       "default": "./dist/core/featured-daily.js"

@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS pages (
   content_model TEXT NOT NULL DEFAULT 'markdown',
   is_redirect INTEGER NOT NULL DEFAULT 0,
   redirect_target TEXT,
+  is_disambiguation INTEGER NOT NULL DEFAULT 0,
   is_protected INTEGER NOT NULL DEFAULT 0,
   is_deleted INTEGER NOT NULL DEFAULT 0,
   latest_rev_id INTEGER,
@@ -444,6 +445,7 @@ export function ensureMetadataColumns(db: DatabaseSync): void {
     (db.prepare("PRAGMA table_info(pages)").all() as Array<{ name: string }>).map((c) => c.name)
   );
   const pageAdditions: Array<[string, string]> = [
+    ["is_disambiguation", "INTEGER NOT NULL DEFAULT 0"],
     ["description", "TEXT NOT NULL DEFAULT ''"],
     ["audience", "TEXT NOT NULL DEFAULT ''"],
     ["usage_context", "TEXT NOT NULL DEFAULT ''"],

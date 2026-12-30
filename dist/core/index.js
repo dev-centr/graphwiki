@@ -5,6 +5,7 @@ export * from "./demo-overlay.js";
 export * from "./extensions.js";
 export * from "./schema.js";
 export * from "./graph.js";
+export * from "./disambiguation.js";
 export * from "./featured-daily.js";
 export * from "./federation.js";
 export * from "./feeds.js";

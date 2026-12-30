@@ -14,6 +14,8 @@ export interface RenderResult {
         prefix: string;
         slug: string;
     }>;
+    isDisambiguation: boolean;
+    hatnotes: string[];
     metadata?: PageContextMetadata;
     categories?: string[];
 }

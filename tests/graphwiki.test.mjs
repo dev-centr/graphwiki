@@ -798,3 +798,128 @@ Hello @badge[color="green"](v1) and [[Blue_Whale | Blue Whale]].`;
     delete process.env.GRAPHWIKI_API_TOKEN;
   }
 });
+
+test("Disambiguation pages, inbound hatnotes, dynamic lookup, aliases, and AotD exclusion", async () => {
+  const db = openGraphWikiDb(":memory:");
+  seedDemoDatabase(db);
+  process.env.GRAPHWIKI_API_TOKEN = "test-disambig-admin";
+  try {
+    const api = createGraphWikiApi({ db, baseConfig: { siteName: "Ocean Wiki" } });
+    const headers = { Authorization: "Bearer test-disambig-admin", "Content-Type": "application/json" };
+
+    // 1. Seeded Whale disambiguation page
+    const whale = await (await api(new Request("http://ocean.test/api/v1/pages/Whale"))).json();
+    assert.equal(whale.page.is_disambiguation, true);
+    assert.ok(whale.disambiguation);
+    assert.equal(whale.disambiguation.term, "Whale");
+    const entrySlugs = whale.disambiguation.entries.map((e) => e.slug);
+    assert.ok(entrySlugs.includes("Marine_Cetaceans"));
+    assert.ok(entrySlugs.includes("Blue_Whale"));
+    assert.ok(entrySlugs.includes("Orca"));
+
+    // 2. Inbound hatnotes on disambiguated targets
+    const blueWhale = await (await api(new Request("http://ocean.test/api/v1/pages/Blue_Whale"))).json();
+    assert.ok(Array.isArray(blueWhale.disambiguatedBy));
+    assert.ok(blueWhale.disambiguatedBy.some((r) => r.slug === "Whale"));
+    const orca = await (await api(new Request("http://ocean.test/api/v1/pages/Orca"))).json();
+    assert.ok(orca.disambiguatedBy.some((r) => r.slug === "Whale"));
+
+    // 3. Index + explicit + dynamic + alias disambiguation endpoints
+    const idx = await (await api(new Request("http://ocean.test/api/v1/disambiguation"))).json();
+    assert.ok(idx.pages.some((p) => p.slug === "Whale" && p.entry_count >= 3));
+
+    const whaleRes = await (await api(new Request("http://ocean.test/api/v1/disambiguation/Whale"))).json();
+    assert.equal(whaleRes.isExplicit, true);
+    assert.ok(whaleRes.entries.some((e) => e.slug === "Blue_Whale"));
+
+    const reefRes = await (await api(new Request("http://ocean.test/api/v1/disambiguation/reef"))).json();
+    assert.equal(reefRes.isExplicit, false);
+    const reefSlugs = reefRes.entries.map((e) => e.slug);
+    assert.ok(reefSlugs.includes("Great_Barrier_Reef"));
+    assert.ok(reefSlugs.includes("Coral_Reef_Symbiosis"));
+
+    const aliasRes = await (await api(new Request("http://ocean.test/api/v1/disambiguation/Killer_Whale"))).json();
+    assert.equal(aliasRes.isExplicit, false);
+    assert.ok(aliasRes.entries.some((e) => e.slug === "Orca" && e.source === "alias"));
+
+    // 4. Markup hatnotes and {{disambiguation}} detection without raw HTML injection
+    const rendered = renderWikiMarkup(
+      `{{disambiguation}}\n{{hatnote|See [[Blue_Whale|Blue Whale]] for the baleen species.}}\n{{distinguish|Orca|Killer Whale}}\n<script>alert(1)</script>`
+    );
+    assert.equal(rendered.isDisambiguation, true);
+    assert.ok(!rendered.html.includes("{{disambiguation}}"));
+    assert.ok(rendered.html.includes('class="wiki-hatnote"'));
+    assert.ok(rendered.html.includes("Not to be confused with"));
+    assert.ok(!rendered.html.includes("<script>"));
+
+    // 5. Creating/editing disambiguation page persists flag & computes size_delta
+    const body1 = "{{disambiguation}}\n\n- [[Blue_Whale|Blue Whale]]\n";
+    const createRes = await api(
+      new Request("http://ocean.test/api/v1/pages/Ray", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ title: "Ray (disambiguation)", content: body1, summary: "Create Ray disambig" }),
+      })
+    );
+    assert.equal(createRes.status, 201);
+    assert.equal((await createRes.json()).isDisambiguation, true);
+
+    const body2 = `${body1}- [[Orca|Orca]]\n`;
+    const editRes = await api(
+      new Request("http://ocean.test/api/v1/pages/Ray", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ title: "Ray (disambiguation)", content: body2, isDisambiguation: true, summary: "Add Orca" }),
+      })
+    );
+    assert.equal(editRes.status, 200);
+
+    const hist = await (await api(new Request("http://ocean.test/api/v1/pages/Ray/history"))).json();
+    assert.equal(hist.revisions.length, 2);
+    assert.equal(hist.revisions[0].size_delta, Buffer.byteLength(body2) - Buffer.byteLength(body1));
+
+    // 6. Search exposes is_disambiguation flag
+    const search = await (await api(new Request("http://ocean.test/api/v1/search?q=Whale"))).json();
+    const whaleHit = search.results.find((r) => r.slug === "Whale");
+    assert.ok(whaleHit);
+    assert.equal(whaleHit.is_disambiguation, true);
+
+    // 7. POST /api/v1/provenance/claims requires auth and records a claim
+    const anonClaim = await api(
+      new Request("http://ocean.test/api/v1/provenance/claims", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ claimSummary: "Anon note", scopeKey: "v1" }),
+      })
+    );
+    assert.equal(anonClaim.status, 403);
+
+    const okClaim = await api(
+      new Request("http://ocean.test/api/v1/provenance/claims", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          pageId: blueWhale.page.id,
+          nodeId: blueWhale.node.id,
+          claimSummary: "Verified dive profile observation.",
+          scopeKey: "Survey-2026",
+          verificationStatus: "verified",
+        }),
+      })
+    );
+    assert.equal(okClaim.status, 201);
+    const createdClaim = await okClaim.json();
+    assert.equal(createdClaim.claim.verification_status, "verified");
+
+    // 8. Article of the Day never picks a disambiguation page across 30 days
+    for (let day = 1; day <= 30; day++) {
+      const dateStr = `2026-11-${String(day).padStart(2, "0")}`;
+      const ov = await (await api(new Request(`http://ocean.test/api/v1/overview?date=${dateStr}`))).json();
+      assert.ok(ov.articleOfTheDay);
+      assert.notEqual(ov.articleOfTheDay.slug, "Whale");
+      assert.notEqual(ov.articleOfTheDay.slug, "Ray");
+    }
+  } finally {
+    delete process.env.GRAPHWIKI_API_TOKEN;
+  }
+});

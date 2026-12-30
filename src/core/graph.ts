@@ -6,12 +6,14 @@ export type EntityKind =
   | "category"
   | "entity"
   | "source"
+  | "disambiguation"
   | (string & {});
 
 export type EdgeType =
   | "contains"
   | "implements"
   | "aliases"
+  | "disambiguates"
   | "related_to"
   | "depends_on"
   | "supersedes"

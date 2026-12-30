@@ -4,6 +4,7 @@ import { analyzeConfigDigestImport, CONFIG_SCHEMA_VERSION, ENGINE_VERSION, signC
 import { buildDemoCookie, clearDemoCookie, DemoOverlayStore, readDemoCookie, } from "./demo-overlay.js";
 import { APPROVAL_CAPABILITIES, FederationService, PERMISSIONLESS_CAPABILITIES } from "./federation.js";
 import { renderAtomFeed, renderRssFeed } from "./feeds.js";
+import { getDisambiguatedByForPage, getDisambiguationEntriesForPage, groupEntriesByKind, isPageDisambiguation, listDisambiguationPages, resolveDisambiguationTerm, stripDisambiguationSuffix, } from "./disambiguation.js";
 import { getArticleOfTheDay } from "./featured-daily.js";
 import { GraphRepository } from "./graph.js";
 import { AdminNotifier } from "./notifier.js";
@@ -109,7 +110,7 @@ export function createGraphWikiApi(defaults) {
         if (path === "/sitemap.xml") {
             const pages = db.prepare("SELECT slug, updated_at FROM pages WHERE is_deleted = 0").all();
             const baseOrigin = pubUrl.replace(/\/$/, "");
-            const staticUrls = (defaults?.staticSitemapPaths ?? ["/", "/about", "/explore", "/federation"])
+            const staticUrls = (defaults?.staticSitemapPaths ?? ["/", "/about", "/explore", "/federation", "/disambiguation"])
                 .map((p) => `  <url><loc>${baseOrigin}${p}</loc></url>`)
                 .join("\n");
             const pageUrls = pages
@@ -236,6 +237,7 @@ export function createGraphWikiApi(defaults) {
                 .prepare(`SELECT p.slug, p.title, p.summary, p.categories_json, gn.node_key, gn.entity_kind
              FROM graph_nodes gn JOIN pages p ON p.id = gn.page_id
              WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0
+               AND COALESCE(p.is_disambiguation, 0) = 0 AND gn.entity_kind != 'disambiguation'
              ORDER BY gn.entry_point_tier DESC, p.title ASC LIMIT 12`)
                 .all().map((r) => ({ ...r, categories: JSON.parse(r.categories_json || "[]") }));
             const recentClaims = db
@@ -257,12 +259,27 @@ export function createGraphWikiApi(defaults) {
             if (!ftsQ)
                 return json({ results: [] });
             const rows = db
-                .prepare(`SELECT p.slug, p.title, p.summary, p.categories_json, gn.node_key, gn.entity_kind
+                .prepare(`SELECT p.slug, p.title, p.summary, p.categories_json, p.is_disambiguation, gn.node_key, gn.entity_kind
            FROM pages_fts JOIN pages p ON p.slug = pages_fts.slug
            LEFT JOIN graph_nodes gn ON gn.page_id = p.id
            WHERE pages_fts MATCH ? AND p.is_deleted = 0 LIMIT 20`)
                 .all(ftsQ);
-            return json({ results: rows.map((r) => ({ ...r, categories: JSON.parse(r.categories_json || "[]") })) });
+            return json({
+                results: rows.map((r) => ({
+                    ...r,
+                    is_disambiguation: Boolean(r.is_disambiguation || r.entity_kind === "disambiguation"),
+                    categories: JSON.parse(r.categories_json || "[]"),
+                })),
+            });
+        }
+        // --- Disambiguation ---
+        if (path === "/api/v1/disambiguation" && method === "GET") {
+            return json({ pages: listDisambiguationPages(db) });
+        }
+        const disambigMatch = path.match(/^\/api\/v1\/disambiguation\/(.+)$/);
+        if (disambigMatch && method === "GET") {
+            const term = decodeURIComponent(disambigMatch[1]);
+            return json(resolveDisambiguationTerm(db, term));
         }
         // --- Pages ---
         if (path === "/api/v1/pages" && method === "GET") {
@@ -280,7 +297,7 @@ export function createGraphWikiApi(defaults) {
             if (!page)
                 return json({ revisions: [] });
             const revisions = db
-                .prepare("SELECT id, summary, author_name, source_kind, size_bytes, created_at FROM revisions WHERE page_id = ? ORDER BY id DESC LIMIT 50")
+                .prepare("SELECT id, summary, author_name, source_kind, agent_harness, agent_model, size_bytes, size_delta, created_at FROM revisions WHERE page_id = ? ORDER BY id DESC LIMIT 50")
                 .all(page.id);
             return json({ revisions });
         }
@@ -340,11 +357,15 @@ export function createGraphWikiApi(defaults) {
                     : [];
                 const uuid = fed.ensurePageIdentity(page.id, page.slug).pageUuid;
                 const metadata = extractPageMetadataFromRow(page);
+                const categories = JSON.parse(page.categories_json || "[]");
+                const isDisambig = isPageDisambiguation(page, node, categories);
+                const disambigEntries = isDisambig ? getDisambiguationEntriesForPage(db, Number(page.id), raw) : [];
                 return json({
                     page: {
                         ...page,
                         uuid,
-                        categories: JSON.parse(page.categories_json || "[]"),
+                        is_disambiguation: isDisambig,
+                        categories,
                         raw_content: raw,
                         rendered_html: rendered.html,
                         toc: rendered.toc,
@@ -362,6 +383,14 @@ export function createGraphWikiApi(defaults) {
                     node,
                     ego: node ? graph.getEgoGraph(node.node_key) : null,
                     claims,
+                    disambiguation: isDisambig
+                        ? {
+                            term: stripDisambiguationSuffix(String(page.title)),
+                            entries: disambigEntries,
+                            groupedByKind: groupEntriesByKind(disambigEntries),
+                        }
+                        : null,
+                    disambiguatedBy: !isDisambig ? getDisambiguatedByForPage(db, Number(page.id), String(page.slug)) : [],
                 });
             }
             if (method === "PUT") {
@@ -421,34 +450,60 @@ export function createGraphWikiApi(defaults) {
                         } })()
                         : [];
                 const ftsCats = [...mergedCategories, ...mergedKeywords].join(" ");
+                const nextIsDisambig = body.isDisambiguation !== undefined
+                    ? Boolean(body.isDisambiguation)
+                    : Boolean(rendered.isDisambiguation ||
+                        /_\(disambiguation\)$/i.test(slug) ||
+                        /\(disambiguation\)$/i.test(title) ||
+                        mergedCategories.some((c) => c.trim().toLowerCase() === "disambiguation") ||
+                        Number(existing?.is_disambiguation) === 1);
+                const newBytes = Buffer.byteLength(content);
+                const prevBytes = existing?.latest_rev_id
+                    ? Number(db.prepare("SELECT size_bytes FROM revisions WHERE id = ?").get(existing.latest_rev_id)?.size_bytes || 0)
+                    : 0;
+                const sizeDelta = newBytes - prevBytes;
                 if (existing) {
                     const revRes = db
-                        .prepare("INSERT INTO revisions (page_id, parent_rev_id, content_model, raw_content, summary, author_name, author_id, agent_harness, agent_model, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-                        .run(existing.id, existing.latest_rev_id, requestedFormat, content, body.summary || "Updated", auth.username, auth.id, resolvedHarness, resolvedModel, Buffer.byteLength(content));
-                    db.prepare(`UPDATE pages SET title = ?, full_title = ?, content_model = ?, latest_rev_id = ?, rendered_html = ?, rendered_toc_json = ?, plain_text = ?, categories_json = ?,
+                        .prepare("INSERT INTO revisions (page_id, parent_rev_id, content_model, raw_content, summary, author_name, author_id, agent_harness, agent_model, size_bytes, size_delta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                        .run(existing.id, existing.latest_rev_id, requestedFormat, content, body.summary || "Updated", auth.username, auth.id, resolvedHarness, resolvedModel, newBytes, sizeDelta);
+                    db.prepare(`UPDATE pages SET title = ?, full_title = ?, content_model = ?, is_disambiguation = ?, latest_rev_id = ?, rendered_html = ?, rendered_toc_json = ?, plain_text = ?, categories_json = ?,
              description = ?, audience = ?, usage_context = ?, status = ?, diataxis = ?, doc_type = ?, keywords_json = ?, orig_author_json = ?, orig_created_at = ?, canonical_docs_url = ?,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`).run(title, title, requestedFormat, revRes.lastInsertRowid, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, JSON.stringify(mergedCategories), mergedDescription, mergedAudience, mergedUsageContext, mergedStatus, mergedDiataxis, mergedDocType, JSON.stringify(mergedKeywords), origAuthorJson, origCreatedAt, mergedCanonicalUrl, existing.id);
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`).run(title, title, requestedFormat, nextIsDisambig ? 1 : 0, revRes.lastInsertRowid, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, JSON.stringify(mergedCategories), mergedDescription, mergedAudience, mergedUsageContext, mergedStatus, mergedDiataxis, mergedDocType, JSON.stringify(mergedKeywords), origAuthorJson, origCreatedAt, mergedCanonicalUrl, existing.id);
                     db.prepare("DELETE FROM pages_fts WHERE slug = ?").run(slug);
                     db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, ?, ?)").run(slug, title, ftsCats, rendered.plainText);
                     const uuid = fed.ensurePageIdentity(existing.id, slug).pageUuid;
                     fed.recordChangeEvent({ eventType: "page.updated", entityUuid: uuid, slug, title, summary: body.summary || "Updated" });
                     const updatedRow = db.prepare("SELECT * FROM pages WHERE id = ?").get(existing.id);
-                    return json({ ok: true, slug, uuid, contentModel: requestedFormat, metadata: extractPageMetadataFromRow(updatedRow) });
+                    return json({
+                        ok: true,
+                        slug,
+                        uuid,
+                        contentModel: requestedFormat,
+                        isDisambiguation: nextIsDisambig,
+                        metadata: extractPageMetadataFromRow(updatedRow),
+                    });
                 }
                 const ins = db
-                    .prepare(`INSERT INTO pages (title, full_title, slug, content_model, rendered_html, rendered_toc_json, plain_text, categories_json, summary,
+                    .prepare(`INSERT INTO pages (title, full_title, slug, content_model, is_disambiguation, rendered_html, rendered_toc_json, plain_text, categories_json, summary,
              description, audience, usage_context, status, diataxis, doc_type, keywords_json, orig_author_json, orig_created_at, canonical_docs_url)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-                    .run(title, title, slug, requestedFormat, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, JSON.stringify(mergedCategories), body.summary || "", mergedDescription, mergedAudience, mergedUsageContext, mergedStatus, mergedDiataxis, mergedDocType, JSON.stringify(mergedKeywords), origAuthorJson, origCreatedAt, mergedCanonicalUrl);
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+                    .run(title, title, slug, requestedFormat, nextIsDisambig ? 1 : 0, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, JSON.stringify(mergedCategories), body.summary || "", mergedDescription, mergedAudience, mergedUsageContext, mergedStatus, mergedDiataxis, mergedDocType, JSON.stringify(mergedKeywords), origAuthorJson, origCreatedAt, mergedCanonicalUrl);
                 const rev = db
-                    .prepare("INSERT INTO revisions (page_id, content_model, raw_content, summary, author_name, author_id, agent_harness, agent_model, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-                    .run(ins.lastInsertRowid, requestedFormat, content, body.summary || "Initial revision", auth.username, auth.id, resolvedHarness, resolvedModel, Buffer.byteLength(content));
+                    .prepare("INSERT INTO revisions (page_id, content_model, raw_content, summary, author_name, author_id, agent_harness, agent_model, size_bytes, size_delta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                    .run(ins.lastInsertRowid, requestedFormat, content, body.summary || "Initial revision", auth.username, auth.id, resolvedHarness, resolvedModel, newBytes, newBytes);
                 db.prepare("UPDATE pages SET latest_rev_id = ? WHERE id = ?").run(rev.lastInsertRowid, ins.lastInsertRowid);
                 db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, ?, ?)").run(slug, title, ftsCats, rendered.plainText);
                 const uuid = fed.ensurePageIdentity(Number(ins.lastInsertRowid), slug).pageUuid;
                 fed.recordChangeEvent({ eventType: "page.created", entityUuid: uuid, slug, title, summary: "Created" });
                 const createdRow = db.prepare("SELECT * FROM pages WHERE id = ?").get(ins.lastInsertRowid);
-                return json({ ok: true, slug, uuid, contentModel: requestedFormat, metadata: extractPageMetadataFromRow(createdRow) }, 201);
+                return json({
+                    ok: true,
+                    slug,
+                    uuid,
+                    contentModel: requestedFormat,
+                    isDisambiguation: nextIsDisambig,
+                    metadata: extractPageMetadataFromRow(createdRow),
+                }, 201);
             }
         }
         // --- Graph ---
@@ -516,6 +571,30 @@ export function createGraphWikiApi(defaults) {
                 return json({ claims: graph.listClaims({ nodeId: node.id }) });
             }
             return json({ claims: graph.listClaims({ limit: 50 }) });
+        }
+        if (path === "/api/v1/provenance/claims" && method === "POST") {
+            if (auth.role !== "admin" && auth.role !== "editor") {
+                return json({ error: "Sign in required to record version notes." }, 403);
+            }
+            const body = (await req.json().catch(() => ({})));
+            const claimSummary = String(body.claimSummary || "").trim();
+            const scopeKey = String(body.scopeKey || "").trim();
+            if (!claimSummary || !scopeKey) {
+                return json({ error: "claimSummary and scopeKey are required." }, 400);
+            }
+            const claim = graph.addClaim({
+                pageId: body.pageId != null ? Number(body.pageId) : null,
+                nodeId: body.nodeId != null ? Number(body.nodeId) : null,
+                claimSummary,
+                scopeKey,
+                scopeLabel: String(body.scopeLabel || scopeKey).trim(),
+                verificationStatus: String(body.verificationStatus || "observed").trim(),
+                reproducibleSnippet: String(body.reproducibleSnippet || "").trim(),
+                sourceUrl: String(body.sourceUrl || "").trim(),
+                authorName: auth.username,
+                authorTier: auth.role === "admin" ? "maintainer" : "community",
+            });
+            return json({ ok: true, claim }, 201);
         }
         if (path === "/api/v1/provenance/badges" && method === "GET") {
             return json({ badges: graph.listBadges() });

@@ -269,12 +269,115 @@ function seedDemoFederationConnections(db: DatabaseSync): void {
   );
 }
 
+/** Idempotent marine-themed disambiguation page and species aliases for Ocean Wiki. */
+function seedDemoDisambiguation(db: DatabaseSync): void {
+  const graph = new GraphRepository(db);
+  const fed = new FederationService(db);
+
+  const ensureAliases = (nodeKey: string, aliases: string[]) => {
+    const existingNode = graph.getNodeByKey(nodeKey);
+    if (!existingNode) return;
+    const prevAliases = Array.isArray(existingNode.metadata?.aliases) ? (existingNode.metadata.aliases as string[]) : [];
+    const merged = Array.from(new Set([...prevAliases, ...aliases]));
+    if (merged.length !== prevAliases.length) {
+      db.prepare("UPDATE graph_nodes SET metadata_json = ? WHERE id = ?").run(
+        JSON.stringify({ ...existingNode.metadata, aliases: merged }),
+        existingNode.id
+      );
+    }
+  };
+  ensureAliases("species:orca", ["Killer Whale", "Orcinus orca"]);
+  ensureAliases("species:blue-whale", ["Balaenoptera musculus", "Sulphur-bottom whale"]);
+
+  const existingWhale = db.prepare("SELECT id FROM pages WHERE slug = 'Whale' LIMIT 1").get() as { id: number } | undefined;
+  let whalePageId = existingWhale?.id;
+
+  if (!whalePageId) {
+    const body = `{{disambiguation}}
+
+**Whale** may refer to several marine mammal groups and species in Ocean Wiki:
+
+- [[Marine_Cetaceans|Marine Cetaceans]] — the broader aquatic mammal order covering both baleen and toothed whales.
+- [[Blue_Whale|Blue Whale]] — the largest animal known to have lived, a baleen rorqual whale.
+- [[Orca|Orca]] — an apex toothed dolphin commonly known as the killer whale.`;
+    const summary = "Whale may refer to several marine mammal groups and species in Ocean Wiki.";
+    const categories = ["Disambiguation", "Marine Mammals"];
+    const rendered = renderWikiMarkup(body);
+    const ins = db
+      .prepare(
+        "INSERT INTO pages (title, full_title, slug, is_disambiguation, rendered_html, rendered_toc_json, plain_text, categories_json, summary) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)"
+      )
+      .run(
+        "Whale (disambiguation)",
+        "Whale (disambiguation)",
+        "Whale",
+        rendered.html,
+        JSON.stringify(rendered.toc),
+        rendered.plainText,
+        JSON.stringify(categories),
+        summary
+      );
+    whalePageId = Number(ins.lastInsertRowid);
+    const rev = db
+      .prepare(
+        "INSERT INTO revisions (page_id, raw_content, summary, author_name, source_kind, size_bytes, size_delta) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      )
+      .run(
+        whalePageId,
+        body,
+        "Initial Ocean Wiki disambiguation seed",
+        "ocean-seed",
+        "seed",
+        Buffer.byteLength(body),
+        Buffer.byteLength(body)
+      );
+    db.prepare("UPDATE pages SET latest_rev_id = ? WHERE id = ?").run(rev.lastInsertRowid, whalePageId);
+    db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, ?, ?)").run(
+      "Whale",
+      "Whale (disambiguation)",
+      JSON.stringify(categories),
+      rendered.plainText
+    );
+    fed.ensurePageIdentity(whalePageId, "Whale");
+  }
+
+  graph.upsertNode({
+    nodeKey: "disambig:whale",
+    pageId: whalePageId,
+    entityKind: "disambiguation",
+    displayName: "Whale (disambiguation)",
+    summary: "Whale may refer to several marine mammal groups and species in Ocean Wiki.",
+    entryPointTier: 0,
+    sliceTags: [],
+  });
+
+  const disambigTargets: Array<[string, string]> = [
+    ["group:cetaceans", "Marine mammal order covering baleen and toothed whales"],
+    ["species:blue-whale", "Largest known animal; baleen rorqual whale"],
+    ["species:orca", "Apex toothed dolphin commonly called the killer whale"],
+  ];
+  for (const [toKey, label] of disambigTargets) {
+    if (graph.getNodeByKey(toKey)) {
+      graph.addEdge({
+        fromNodeKey: "disambig:whale",
+        toNodeKey: toKey,
+        edgeType: "disambiguates",
+        rootEligible: false,
+        label,
+      });
+    }
+  }
+}
+
 /** Idempotent marine-biology seed for the Ocean Wiki live demo instance. */
 export function seedDemoDatabase(db: DatabaseSync): void {
   const existing = (db.prepare("SELECT COUNT(*) AS c FROM pages").get() as { c: number }).c;
   if (existing > 0) {
     const hasOceanSeed = db.prepare("SELECT 1 FROM pages WHERE slug = 'Blue_Whale' LIMIT 1").get();
-    if (hasOceanSeed) seedDemoFederationConnections(db);
+    if (hasOceanSeed) {
+      seedDemoFederationConnections(db);
+      seedDemoDisambiguation(db);
+    }
     return;
   }
 
@@ -402,4 +505,5 @@ export function seedDemoDatabase(db: DatabaseSync): void {
   }
 
   seedDemoFederationConnections(db);
+  seedDemoDisambiguation(db);
 }

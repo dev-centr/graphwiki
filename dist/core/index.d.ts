@@ -5,6 +5,7 @@ export * from "./demo-overlay.ts";
 export * from "./extensions.ts";
 export * from "./schema.ts";
 export * from "./graph.ts";
+export * from "./disambiguation.ts";
 export * from "./featured-daily.ts";
 export * from "./federation.ts";
 export * from "./feeds.ts";

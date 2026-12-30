@@ -51,6 +51,7 @@ export function getArticleOfTheDay(db: DatabaseSync, dateKey?: string): ArticleO
        JOIN pages p ON p.id = d.page_id
        LEFT JOIN graph_nodes gn ON gn.page_id = p.id
        WHERE d.featured_date = ? AND p.is_deleted = 0
+         AND COALESCE(p.is_disambiguation, 0) = 0 AND COALESCE(gn.entity_kind, '') != 'disambiguation'
        LIMIT 1`
     )
     .get(today) as Record<string, unknown> | undefined;
@@ -77,6 +78,7 @@ export function getArticleOfTheDay(db: DatabaseSync, dateKey?: string): ArticleO
        FROM pages p
        LEFT JOIN graph_nodes gn ON gn.page_id = p.id
        WHERE p.is_deleted = 0
+         AND COALESCE(p.is_disambiguation, 0) = 0 AND COALESCE(gn.entity_kind, '') != 'disambiguation'
        ORDER BY COALESCE(gn.entry_point_tier, 0) DESC, p.id ASC`
     )
     .all() as Array<Record<string, unknown>>;

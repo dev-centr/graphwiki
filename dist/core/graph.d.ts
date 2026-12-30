@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
-export type EntityKind = "concept" | "topic" | "category" | "entity" | "source" | (string & {});
-export type EdgeType = "contains" | "implements" | "aliases" | "related_to" | "depends_on" | "supersedes" | "conflicts_with" | "documents" | "observed_in" | (string & {});
+export type EntityKind = "concept" | "topic" | "category" | "entity" | "source" | "disambiguation" | (string & {});
+export type EdgeType = "contains" | "implements" | "aliases" | "disambiguates" | "related_to" | "depends_on" | "supersedes" | "conflicts_with" | "documents" | "observed_in" | (string & {});
 export interface GraphNodeView {
     id: number;
     node_key: string;
