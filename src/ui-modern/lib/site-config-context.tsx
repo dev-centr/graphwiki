@@ -87,12 +87,23 @@ export function SiteConfigProvider(props: { initialConfig?: Partial<WikiSiteConf
     );
   };
 
+  const readSkinPreviewParam = (): "modern" | "classic" | null => {
+    if (typeof window === "undefined") return null;
+    const raw = new URLSearchParams(window.location.search).get("skin");
+    return raw === "classic" || raw === "modern" ? raw : null;
+  };
+
+  const applyEffectiveWithPreview = (cfg: WikiSiteConfig): WikiSiteConfig => {
+    const preview = readSkinPreviewParam();
+    return preview ? { ...cfg, uiSkin: preview } : cfg;
+  };
+
   const refreshConfig = async () => {
     try {
       const res = await fetch("/api/v1/site/config");
       if (!res.ok) return;
       const data = await res.json();
-      const eff = mergeSiteConfig(DEFAULT_SITE_CONFIG, data.config);
+      const eff = applyEffectiveWithPreview(mergeSiteConfig(DEFAULT_SITE_CONFIG, data.config));
       const base = mergeSiteConfig(DEFAULT_SITE_CONFIG, data.baseConfig || data.config);
       const ov = (data.overrides && typeof data.overrides === "object" ? data.overrides : {}) as Partial<WikiSiteConfig>;
       setConfig(eff);
@@ -113,7 +124,9 @@ export function SiteConfigProvider(props: { initialConfig?: Partial<WikiSiteConf
 
   onSettled(() => {
     if (typeof window !== "undefined") {
-      applyThemeCss(config());
+      const withPreview = applyEffectiveWithPreview(config());
+      if (withPreview.uiSkin !== config().uiSkin) setConfig(withPreview);
+      applyThemeCss(withPreview);
       void refreshConfig();
     }
   });

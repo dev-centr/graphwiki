@@ -176,8 +176,78 @@ html {
   background-color: var(--surface-primary);
   color: var(--ink-primary);
   font-family: var(--font-body);
+  scrollbar-gutter: stable;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* Classic Vector (2022) encyclopedic skin preset */
+[data-skin="classic"] {
+  --surface-primary: #f8f9fa;
+  --surface-muted: #eaecf0;
+  --surface-elevated: #ffffff;
+  --surface-subtle: #e0e3e7;
+  --surface-ambient-wash: none;
+
+  --ink-primary: #202122;
+  --ink-secondary: #54595d;
+  --ink-muted: #72777d;
+
+  --border-subtle: #c8ccd1;
+  --border-strong: #a2a9b1;
+
+  --accent-primary: #3366cc;
+  --accent-primary-hover: #2a4b8d;
+  --accent-primary-fill: #3366cc;
+  --accent-primary-fill-hover: #2a4b8d;
+  --accent-primary-soft: rgba(51, 102, 204, 0.08);
+  --hero-search-base: #3366cc;
+  --hero-search-base-hover: #2a4b8d;
+
+  --radius-panel: 0.25rem;
+  --radius-card: 0.25rem;
+  --radius-control: 0.1875rem;
+  --shadow-card: none;
+  --shadow-dialog: 0 8px 24px -8px rgba(0, 0, 0, 0.18);
+
+  --background: 210 17% 98%;
+  --foreground: 210 3% 13%;
+  --card: 0 0% 100%;
+  --card-foreground: 210 3% 13%;
+  --muted: 220 14% 93%;
+  --muted-foreground: 207 5% 35%;
+  --border: 213 9% 80%;
+  --input: 212 9% 66%;
+  --ring: 220 60% 50%;
+}
+
+.dark[data-skin="classic"] {
+  --surface-primary: #101418;
+  --surface-muted: #1b1f23;
+  --surface-elevated: #20252a;
+  --surface-subtle: #2d333b;
+  --surface-ambient-wash: none;
+
+  --ink-primary: #eaecf0;
+  --ink-secondary: #c8ccd1;
+  --ink-muted: #9aa0a6;
+
+  --border-subtle: #3a4046;
+  --border-strong: #54595d;
+
+  --accent-primary: #6b9eff;
+  --accent-primary-hover: #8ab4ff;
+  --accent-primary-fill: #3366cc;
+  --accent-primary-fill-hover: #2a4b8d;
+  --accent-primary-soft: rgba(107, 158, 255, 0.14);
+  --hero-search-base: #2a4b8d;
+  --hero-search-base-hover: #3366cc;
+}
+
+[data-skin="classic"] h1,
+[data-skin="classic"] h2 {
+  font-family: Georgia, "Linux Libertine", "Times New Roman", serif;
+  letter-spacing: -0.005em;
 }
 
 body {

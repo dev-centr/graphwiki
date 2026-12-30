@@ -15,12 +15,12 @@ import {
   TerminalIcon,
 } from "@dev-centr/graphwiki/ui-modern";
 
-type MarketingTab = "overview" | "pipeline" | "architecture" | "federation";
+type MarketingTab = "overview" | "demos" | "extensions" | "pipeline" | "architecture" | "federation";
 
 const FEATURES = [
   {
     eyebrow: "Graph Projections",
-    title: "Store once, browse many slices",
+    title: "Store once, browse many views",
     body: "Canonical entities project into Abstraction, Implementation, Cloud & Interop, and Reference Source trees without duplicating pages.",
     icon: LayersIcon,
   },
@@ -76,15 +76,65 @@ const INSTALL_SNIPPET = `{
 const INTERWIKI_SNIPPET = `Rename-safe UUID link: [[antora@550e8400-e29b-41d4-a716-446655440000|Antora Main Page]]
 Classic slug link:     [[antora:Main_Page|Antora Supplemental Wiki]]`;
 
+const EXTENSION_INTERFACE_SNIPPET = `export interface GraphWikiExtension {
+  name: string;
+  version: string;
+  transformMarkup?: (raw: string) => string;
+  handleRequest?: (ctx: { request: Request; url: URL; path: string; method: string }) => Promise<Response | null>;
+  adminTabs?: Array<{ id: string; label: string; href: string }>;
+}`;
+
+const EXTENSION_CATALOG = [
+  {
+    name: "Deterministic Seeding & Helium Batch",
+    status: "Available",
+    variant: "verified" as const,
+    kind: "Workflow Extension",
+    summary: "Harvest real artifacts, policy trees, and sitemaps before running Gemini Helium Batch JSONL drafts at 50% off.",
+    actionLabel: "Open Pipeline Showcase",
+    actionTab: "pipeline" as MarketingTab,
+  },
+  {
+    name: "OIDC / userdata.cloud Identity",
+    status: "Built-in Core",
+    variant: "default" as const,
+    kind: "Auth Provider",
+    summary: "PKCE (S256) OAuth/OIDC for userdata.cloud, GitHub, and Google with atomic local username + password completion.",
+    actionLabel: "Read Auth Architecture",
+    actionTab: "architecture" as MarketingTab,
+  },
+  {
+    name: "Custom Markup & Renderer Hooks",
+    status: "Extension API",
+    variant: "outline" as const,
+    kind: "transformMarkup",
+    summary: "Pre-process domain syntax, AsciiDoc macros, or custom callouts before safe HTML rendering without forking core.",
+    actionLabel: null,
+    actionTab: null,
+  },
+  {
+    name: "Custom Routes & Admin Tabs",
+    status: "Extension API",
+    variant: "outline" as const,
+    kind: "handleRequest + adminTabs",
+    summary: "Mount extra API routes, webhooks, and owner console panels right alongside GraphWiki's built-in admin surface.",
+    actionLabel: null,
+    actionTab: null,
+  },
+];
+
 export default function App(props: { demoUrl: string }) {
   const [dark, setDark] = createSignal(false);
   const [tab, setTab] = createSignal<MarketingTab>("overview");
+  const antoraUrl =
+    (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_ANTORA_DEMO_URL) ||
+    "https://github.com/antora-supplemental/antora-wiki";
 
   onSettled(() => {
     if (typeof document !== "undefined") {
       setDark(document.documentElement.classList.contains("dark"));
       const q = new URLSearchParams(window.location.search).get("tab");
-      if (q === "overview" || q === "pipeline" || q === "architecture" || q === "federation") {
+      if (q === "overview" || q === "demos" || q === "extensions" || q === "pipeline" || q === "architecture" || q === "federation") {
         setTab(q);
       }
     }
@@ -112,6 +162,8 @@ export default function App(props: { demoUrl: string }) {
 
   const navItems: Array<{ id: MarketingTab; label: string }> = [
     { id: "overview", label: "Overview" },
+    { id: "demos", label: "Demos" },
+    { id: "extensions", label: "Extensions" },
     { id: "pipeline", label: "Seeding Pipeline" },
     { id: "architecture", label: "Architecture" },
     { id: "federation", label: "Federation v1.1" },
@@ -133,7 +185,7 @@ export default function App(props: { demoUrl: string }) {
               </span>
             </button>
 
-            <nav class="hidden md:flex items-center gap-1" aria-label="Product sections">
+            <nav class="hidden lg:flex items-center gap-1" aria-label="Product sections">
               <For each={navItems}>
                 {(item) => {
                   const active = () => tab() === item.id;
@@ -156,9 +208,9 @@ export default function App(props: { demoUrl: string }) {
           </div>
 
           <div class="flex items-center gap-2">
-            <a href={props.demoUrl} target="_blank" rel="noopener noreferrer" class="no-underline hidden sm:inline-flex">
-              <Button variant="ghost" size="sm">Live Demo</Button>
-            </a>
+            <Button variant="ghost" size="sm" class="hidden sm:inline-flex" onClick={() => selectTab("demos")}>
+              Live Demo
+            </Button>
             <a href="https://github.com/dev-centr/graphwiki" target="_blank" rel="noopener noreferrer" class="no-underline">
               <Button variant="outline" size="sm">GitHub ↗</Button>
             </a>
@@ -167,7 +219,7 @@ export default function App(props: { demoUrl: string }) {
             </Button>
           </div>
         </div>
-        <div class="md:hidden border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)]/95">
+        <div class="lg:hidden border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)]/95">
           <div class="mswiki-container flex items-center gap-1 overflow-x-auto py-1.5">
             <For each={navItems}>
               {(item) => {
@@ -193,6 +245,7 @@ export default function App(props: { demoUrl: string }) {
 
       <main class="flex-1">
         <Show when={tab() === "overview"}>
+          {/* Hero */}
           <section class="mswiki-hero-wash border-b border-[var(--border-subtle)] py-14 sm:py-20">
             <div class="mswiki-container grid gap-10 lg:grid-cols-12 lg:items-center">
               <div class="lg:col-span-7 space-y-5">
@@ -208,11 +261,9 @@ export default function App(props: { demoUrl: string }) {
                   an interactive <strong>Demo Admin</strong> sandbox with version-signed config digests.
                 </p>
                 <div class="flex flex-wrap gap-3 pt-1">
-                  <a href={props.demoUrl} target="_blank" rel="noopener noreferrer" class="no-underline">
-                    <Button size="lg">
-                      Open Graph Wiki Demo <ArrowRightIcon class="h-4 w-4" />
-                    </Button>
-                  </a>
+                  <Button size="lg" onClick={() => selectTab("demos")}>
+                    Live Demos <ArrowRightIcon class="h-4 w-4" />
+                  </Button>
                   <a href={`${props.demoUrl}/admin?tab=appearance`} target="_blank" rel="noopener noreferrer" class="no-underline">
                     <Button variant="secondary" size="lg">
                       Try Demo Admin Sandbox
@@ -222,21 +273,22 @@ export default function App(props: { demoUrl: string }) {
               </div>
 
               <div class="lg:col-span-5">
-                <QuadBeamCard innerClass="space-y-3">
+                <Card class="p-6 space-y-3">
                   <div class="eyebrow">Package Quick Start</div>
                   <pre class="overflow-x-auto rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-4 text-xs leading-relaxed">
                     <code>{INSTALL_SNIPPET}</code>
                   </pre>
                   <p class="text-xs text-[var(--ink-secondary)]">
-                    Power custom wikis (like <strong>MSWiki</strong>) or attach optional extensions (like an{" "}
+                    Power custom wikis (like <strong>MSWiki</strong>) or attach optional extensions (like the{" "}
                     <strong>Antora 3 bridge</strong>) without tying core branding to any single ecosystem.
                   </p>
-                </QuadBeamCard>
+                </Card>
               </div>
             </div>
           </section>
 
-          <section class="mswiki-container py-14 space-y-6">
+          {/* Capabilities */}
+          <section class="mswiki-container py-12 space-y-6">
             <div class="flex flex-wrap items-end justify-between gap-3">
               <div class="space-y-1.5">
                 <div class="eyebrow">Capabilities</div>
@@ -265,27 +317,348 @@ export default function App(props: { demoUrl: string }) {
             </div>
           </section>
 
-          <section class="mswiki-container pb-16">
-            <Card class="p-6 sm:p-8 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-              <div class="max-w-2xl space-y-2">
-                <div class="eyebrow">Two UI Skins · Optional Extensions</div>
-                <h2 class="text-2xl font-bold tracking-tight">Modern Fluent UI today, Classic Vector compatibility built in</h2>
+          {/* Flagship Animated 4-Color Wiki Federation Protocol Card */}
+          <section class="mswiki-container py-6">
+            <QuadBeamCard innerClass="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between p-6 sm:p-8">
+              <div class="space-y-2 max-w-2xl">
+                <div class="eyebrow inline-flex items-center gap-1.5">
+                  <GlobeIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
+                  Wiki Federation Protocol
+                </div>
+                <h2 class="text-2xl font-bold tracking-tight">Cross-link across independent wikis</h2>
                 <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
-                  Ship with the approachable SolidJS 2.0 <strong>Modern</strong> skin for everyday readers, or switch to
-                  the <strong>Classic Vector (2022)</strong> token preset. Integrations such as Antora 3 plug in cleanly
-                  as optional <code>GraphWikiExtension</code> modules.
+                  Permissionless UUID-map subscriptions, ETag/304 delta sync, Atom/RSS &amp; HMAC WebSub webhooks, and
+                  approval-gated mutual partnerships — keeping links intact even when remote articles are renamed.
                 </p>
               </div>
               <div class="flex flex-wrap gap-2 shrink-0">
-                <Button variant="outline" onClick={() => selectTab("architecture")}>Deep-Dive Architecture</Button>
-                <a href={`${props.demoUrl}/admin?tab=appearance`} target="_blank" rel="noopener noreferrer" class="no-underline">
-                  <Button variant="verified">Preview Skins &amp; Digest →</Button>
+                <Button variant="verified" onClick={() => selectTab("federation")}>
+                  What is Federation?
+                </Button>
+                <a href={`${props.demoUrl}/federation`} target="_blank" rel="noopener noreferrer" class="no-underline">
+                  <Button variant="outline">View Connections</Button>
                 </a>
+              </div>
+            </QuadBeamCard>
+          </section>
+
+          {/* UI Themes Decision Section (with real screenshots — placed directly under Federation) */}
+          <section class="mswiki-container py-12 space-y-6">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <div class="space-y-1.5 max-w-2xl">
+                <div class="eyebrow">UI Themes</div>
+                <h2 class="text-2xl font-bold tracking-tight">Pick the reader layout that fits your audience</h2>
+                <p class="text-sm text-[var(--ink-secondary)]">
+                  Themes change only visual presentation and switch cleanly per instance or Config Digest.
+                </p>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => selectTab("demos")}>
+                Compare demos &amp; Antora integration →
+              </Button>
+            </div>
+
+            <div class="grid gap-6 md:grid-cols-2">
+              <Card class="overflow-hidden flex flex-col">
+                <div class="aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
+                  <img
+                    src="/previews/theme-modern.png"
+                    alt="Modern Fluent GraphWiki theme screenshot"
+                    class="h-full w-full object-cover object-top"
+                  />
+                </div>
+                <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                  <div class="space-y-1.5">
+                    <h3 class="text-lg font-semibold tracking-tight">Modern Fluent</h3>
+                    <p class="text-sm text-[var(--ink-secondary)]">
+                      Clean, neutral surface hierarchy with approachable cards, generous whitespace, and a focused reader flow.
+                    </p>
+                  </div>
+                  <div>
+                    <a href={`${props.demoUrl}/?skin=modern`} target="_blank" rel="noopener noreferrer" class="no-underline">
+                      <Button variant="outline" size="sm">Launch Modern Demo ↗</Button>
+                    </a>
+                  </div>
+                </div>
+              </Card>
+
+              <Card class="overflow-hidden flex flex-col">
+                <div class="aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
+                  <img
+                    src="/previews/theme-classic.png"
+                    alt="Classic Vector 2022 GraphWiki theme screenshot"
+                    class="h-full w-full object-cover object-top"
+                  />
+                </div>
+                <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                  <div class="space-y-1.5">
+                    <h3 class="text-lg font-semibold tracking-tight">Classic Vector (2022)</h3>
+                    <p class="text-sm text-[var(--ink-secondary)]">
+                      Dense encyclopedic borders, serif display headings, and familiar MediaWiki-inspired structure for long-form editors.
+                    </p>
+                  </div>
+                  <div>
+                    <a href={`${props.demoUrl}/?skin=classic`} target="_blank" rel="noopener noreferrer" class="no-underline">
+                      <Button variant="outline" size="sm">Launch Classic Demo ↗</Button>
+                    </a>
+                  </div>
+                </div>
+              </Card>
+            </div>
+          </section>
+
+          {/* Separate Extensions Section */}
+          <section class="mswiki-container pb-16">
+            <Card class="p-6 sm:p-8 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+              <div class="max-w-2xl space-y-2">
+                <div class="eyebrow inline-flex items-center gap-1.5">
+                  <TerminalIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                  Extensions
+                </div>
+                <h2 class="text-2xl font-bold tracking-tight">Extend the engine without bloating core</h2>
+                <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  Unlike themes (which only change how pages look), <strong>extensions</strong> add routes, markup
+                  transforms, admin tabs, and external doc-site bridges through the <code>GraphWikiExtension</code>{" "}
+                  API — including our flagship <strong>Antora 3 Docs</strong> integration.
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2 shrink-0">
+                <Button onClick={() => selectTab("extensions")}>
+                  Browse Extensions Catalog <ArrowRightIcon class="h-4 w-4" />
+                </Button>
               </div>
             </Card>
           </section>
         </Show>
 
+        {/* DEMOS DECISION GRID */}
+        <Show when={tab() === "demos"}>
+          <div class="mswiki-container py-10 sm:py-14 space-y-8">
+            <div class="max-w-3xl space-y-2 border-b border-[var(--border-subtle)] pb-6">
+              <div class="eyebrow">Live Demos</div>
+              <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Choose a theme or flagship integration</h1>
+              <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                Explore the standalone reader UI in either theme, or inspect the flagship two-in-one{" "}
+                <strong>Antora 3 Docs + GraphWiki</strong> integration that is co-instanced up front for documentation teams.
+              </p>
+            </div>
+
+            <div class="grid gap-6 lg:grid-cols-3">
+              {/* Modern Fluent Demo */}
+              <Card class="overflow-hidden flex flex-col">
+                <div class="aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
+                  <img
+                    src="/previews/theme-modern.png"
+                    alt="Modern Fluent Graph Wiki Demo preview"
+                    class="h-full w-full object-cover object-top"
+                  />
+                </div>
+                <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <h2 class="text-lg font-semibold">Modern Fluent</h2>
+                      <Badge variant="outline">Theme</Badge>
+                    </div>
+                    <p class="text-xs leading-relaxed text-[var(--ink-secondary)]">
+                      Best for community knowledge bases and everyday readers who want clean cards, soft neutral grays, and calm typography.
+                    </p>
+                  </div>
+                  <a href={`${props.demoUrl}/?skin=modern`} target="_blank" rel="noopener noreferrer" class="no-underline">
+                    <Button class="w-full" size="sm">Open Modern Demo ↗</Button>
+                  </a>
+                </div>
+              </Card>
+
+              {/* Classic Vector Demo */}
+              <Card class="overflow-hidden flex flex-col">
+                <div class="aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
+                  <img
+                    src="/previews/theme-classic.png"
+                    alt="Classic Vector 2022 Graph Wiki Demo preview"
+                    class="h-full w-full object-cover object-top"
+                  />
+                </div>
+                <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <h2 class="text-lg font-semibold">Classic Vector (2022)</h2>
+                      <Badge variant="outline">Theme</Badge>
+                    </div>
+                    <p class="text-xs leading-relaxed text-[var(--ink-secondary)]">
+                      Best for high-density encyclopedic editing and teams migrating from traditional MediaWiki Vector layouts.
+                    </p>
+                  </div>
+                  <a href={`${props.demoUrl}/?skin=classic`} target="_blank" rel="noopener noreferrer" class="no-underline">
+                    <Button variant="secondary" class="w-full" size="sm">Open Classic Demo ↗</Button>
+                  </a>
+                </div>
+              </Card>
+
+              {/* Antora 3 + GraphWiki Flagship Integration (diagonally split 2-in-1 preview) */}
+              <Card class="overflow-hidden flex flex-col border-[var(--accent-primary)]/40">
+                <div class="relative aspect-[16/10] w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-muted)]">
+                  {/* Top-left triangle: Antora 3 Docs */}
+                  <div
+                    class="absolute inset-0"
+                    style={{ "clip-path": "polygon(0 0, 100% 0, 0 100%)" }}
+                  >
+                    <img
+                      src="/previews/antora-docs.svg"
+                      alt="Antora 3 documentation site preview"
+                      class="h-full w-full object-cover object-left-top"
+                    />
+                  </div>
+                  {/* Bottom-right triangle: GraphWiki */}
+                  <div
+                    class="absolute inset-0"
+                    style={{ "clip-path": "polygon(100% 0, 100% 100%, 0 100%)" }}
+                  >
+                    <img
+                      src="/previews/theme-classic.png"
+                      alt="GraphWiki preview"
+                      class="h-full w-full object-cover object-center"
+                    />
+                  </div>
+                  {/* Crisp diagonal divider line */}
+                  <svg
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    class="pointer-events-none absolute inset-0 h-full w-full"
+                  >
+                    <line x1="0" y1="100" x2="100" y2="0" stroke="var(--accent-primary)" stroke-width="1.6" />
+                  </svg>
+                  {/* Clear corner labels */}
+                  <span class="pointer-events-none absolute top-2 left-2 rounded-[var(--radius-pill)] bg-[#191919]/90 px-2.5 py-0.5 text-[0.65rem] font-semibold text-white shadow-sm">
+                    Antora 3 Docs
+                  </span>
+                  <span class="pointer-events-none absolute right-2 bottom-2 rounded-[var(--radius-pill)] bg-[var(--accent-primary-fill)] px-2.5 py-0.5 text-[0.65rem] font-semibold text-white shadow-sm">
+                    GraphWiki
+                  </span>
+                </div>
+                <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+                  <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <h2 class="text-lg font-semibold">Antora + GraphWiki</h2>
+                      <Badge variant="verified">Flagship</Badge>
+                    </div>
+                    <p class="text-xs leading-relaxed text-[var(--ink-secondary)]">
+                      Pairs an Antora 3 AsciiDoc site with a live GraphWiki instance. Because Antora must be co-instanced
+                      up front rather than toggled on later, it is showcased right alongside the theme demos.
+                    </p>
+                  </div>
+                  <div class="flex flex-col gap-2">
+                    <a href={antoraUrl} target="_blank" rel="noopener noreferrer" class="no-underline">
+                      <Button variant="verified" class="w-full" size="sm">Open Antora Integration ↗</Button>
+                    </a>
+                    <Button variant="ghost" class="w-full" size="sm" onClick={() => selectTab("extensions")}>
+                      View in Extensions Catalog
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            </div>
+
+            <Card class="p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div class="space-y-1">
+                <h2 class="text-base font-semibold">Want to customize branding &amp; test Config Digests?</h2>
+                <p class="text-xs text-[var(--ink-secondary)]">
+                  Launch a private Demo Admin overlay to swap icons, colors, themes, or allowed document formats and export a signed digest.
+                </p>
+              </div>
+              <a href={`${props.demoUrl}/admin?tab=appearance`} target="_blank" rel="noopener noreferrer" class="no-underline shrink-0">
+                <Button variant="outline" size="sm">Try Demo Admin Sandbox ↗</Button>
+              </a>
+            </Card>
+          </div>
+        </Show>
+
+        {/* EXTENSIONS CATALOG */}
+        <Show when={tab() === "extensions"}>
+          <div class="mswiki-container py-10 sm:py-14 space-y-8">
+            <div class="max-w-3xl space-y-2 border-b border-[var(--border-subtle)] pb-6">
+              <div class="eyebrow inline-flex items-center gap-1.5">
+                <TerminalIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                Extensions Catalog
+              </div>
+              <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">Optional integrations &amp; extension hooks</h1>
+              <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                Themes only control visual presentation. Extensions add routes, markup transforms, owner console tabs,
+                and external documentation bridges via the <code>GraphWikiExtension</code> contract.
+              </p>
+            </div>
+
+            {/* Flagship Antora 3 Bridge Highlight */}
+            <QuadBeamCard innerClass="grid gap-6 lg:grid-cols-12 lg:items-center p-6 sm:p-8">
+              <div class="lg:col-span-7 space-y-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <Badge variant="verified">Flagship · Host-Level Extension</Badge>
+                  <Badge variant="outline">antora-supplemental/antora-wiki</Badge>
+                </div>
+                <h2 class="text-2xl font-bold tracking-tight">Antora 3 Docs Bridge</h2>
+                <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  Unifies versioned Git-backed AsciiDoc documentation with live GraphWiki editing, build-scoped
+                  observations, and shared UUID federation maps. Unlike runtime-only plugins, Antora integration
+                  requires instancing an Antora docs site alongside GraphWiki — which is why it is pre-wired on the
+                  Demos page as a flagship reference setup.
+                </p>
+                <div class="flex flex-wrap gap-2 pt-1">
+                  <Button variant="verified" size="sm" onClick={() => selectTab("demos")}>
+                    See Flagship Demo
+                  </Button>
+                  <a href={antoraUrl} target="_blank" rel="noopener noreferrer" class="no-underline">
+                    <Button variant="outline" size="sm">GitHub ↗</Button>
+                  </a>
+                </div>
+              </div>
+              <div class="lg:col-span-5">
+                <div class="relative aspect-[16/10] w-full overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)]">
+                  <div class="absolute inset-0" style={{ "clip-path": "polygon(0 0, 100% 0, 0 100%)" }}>
+                    <img src="/previews/antora-docs.svg" alt="Antora 3 Docs preview" class="h-full w-full object-cover object-left-top" />
+                  </div>
+                  <div class="absolute inset-0" style={{ "clip-path": "polygon(100% 0, 100% 100%, 0 100%)" }}>
+                    <img src="/previews/theme-classic.png" alt="GraphWiki preview" class="h-full w-full object-cover object-center" />
+                  </div>
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" class="pointer-events-none absolute inset-0 h-full w-full">
+                    <line x1="0" y1="100" x2="100" y2="0" stroke="var(--accent-primary)" stroke-width="1.6" />
+                  </svg>
+                </div>
+              </div>
+            </QuadBeamCard>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <For each={EXTENSION_CATALOG}>
+                {(ext) => (
+                  <Card class="p-6 flex flex-col justify-between gap-4">
+                    <div class="space-y-2">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <Badge variant={ext.variant}>{ext.status}</Badge>
+                        <code class="text-[0.7rem] text-[var(--ink-muted)]">{ext.kind}</code>
+                      </div>
+                      <h3 class="text-lg font-semibold tracking-tight">{ext.name}</h3>
+                      <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">{ext.summary}</p>
+                    </div>
+                    <Show when={ext.actionLabel && ext.actionTab}>
+                      <div>
+                        <Button variant="outline" size="sm" onClick={() => selectTab(ext.actionTab!)}>
+                          {ext.actionLabel} →
+                        </Button>
+                      </div>
+                    </Show>
+                  </Card>
+                )}
+              </For>
+            </div>
+
+            <Card class="p-6 space-y-3">
+              <div class="eyebrow">Extension Contract</div>
+              <pre class="overflow-x-auto rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-4 text-xs leading-relaxed">
+                <code>{EXTENSION_INTERFACE_SNIPPET}</code>
+              </pre>
+            </Card>
+          </div>
+        </Show>
+
+        {/* SEEDING PIPELINE */}
         <Show when={tab() === "pipeline"}>
           <div class="mswiki-container py-10 sm:py-14 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -298,6 +671,7 @@ export default function App(props: { demoUrl: string }) {
           </div>
         </Show>
 
+        {/* ARCHITECTURE */}
         <Show when={tab() === "architecture"}>
           <div class="mswiki-container py-10 sm:py-14 space-y-8">
             <div class="max-w-3xl space-y-2 border-b border-[var(--border-subtle)] pb-6">
@@ -337,6 +711,7 @@ export default function App(props: { demoUrl: string }) {
           </div>
         </Show>
 
+        {/* FEDERATION V1.1 */}
         <Show when={tab() === "federation"}>
           <div class="mswiki-container py-10 sm:py-14 space-y-8">
             <div class="max-w-3xl space-y-2 border-b border-[var(--border-subtle)] pb-6">

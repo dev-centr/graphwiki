@@ -17,7 +17,7 @@ const handleApi = createGraphWikiApi({
     accentHeroBase: "#004b87",
     uiSkin: "modern",
     enabledFormats: ["markdown"],
-    showFederationBanner: true,
+    showFederationBanner: false,
     footerDisclaimer: "Interactive demo wiki powered by GraphWiki.",
     aboutUrl: "/about",
     demoMode: true,

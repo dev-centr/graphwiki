@@ -21,6 +21,7 @@ const DEMO_BASE = {
   searchPlaceholder: "Try Raft, LSM-Tree, WAL, Tracing…",
   iconPreset: "graph-constellation" as const,
   enabledFormats: ["markdown" as const],
+  showFederationBanner: false,
   footerDisclaimer: "Interactive demo wiki powered by GraphWiki.",
   demoMode: true,
 };
