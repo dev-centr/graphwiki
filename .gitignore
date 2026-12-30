@@ -11,6 +11,7 @@
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !tsconfig.json
+!tsconfig.core.json
 
 !assets/
 !assets/icons/
