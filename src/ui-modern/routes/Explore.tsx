@@ -9,40 +9,52 @@ import { FocusIcon, GraphIcon, LayersIcon } from "../components/ui/icons.tsx";
 import { useSiteConfig } from "../lib/site-config-context.tsx";
 import type { EgoEdgeItem, EgoGraphResponse, GraphNodeView, SliceTreeNode, SliceTreeResponse } from "../lib/types.ts";
 
-const VIEW_LABELS: Record<string, string> = {
-  abstraction: "Big Picture",
-  implementation: "Under the Hood",
-  cloud_interop: "Cloud & Interop",
-  dependency: "Dependencies",
-  sources: "Sources",
-};
+interface SliceMeta {
+  slug: string;
+  name: string;
+  description?: string;
+}
 
 const RELATION_LABELS: Record<string, string> = {
   implements: "Implements",
+  includes: "Includes",
   contains: "Includes",
+  inhabits: "Inhabits",
+  preys_on: "Preys on",
+  symbiotic_with: "Symbiotic with",
+  powered_by: "Powered by",
   configured_by: "Configured by",
   depends_on: "Depends on",
   conflicts_with: "Conflicts with",
   supersedes: "Replaces",
   documents: "Documented in",
   observed_in: "Observed in",
+  references: "References",
   aliases: "Also known as",
 };
 
-const friendlyRelation = (raw: string) => RELATION_LABELS[raw] || raw.replace(/_/g, " ");
+const friendlyRelation = (raw: string) => {
+  if (RELATION_LABELS[raw]) return RELATION_LABELS[raw];
+  const label = raw.replace(/_/g, " ");
+  return label.charAt(0).toUpperCase() + label.slice(1);
+};
 
 export default function ExplorePage(props: { initialExplore?: any }) {
   const { config } = useSiteConfig();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [sliceSlug, setSliceSlug] = createSignal("abstraction");
+  const [slices, setSlices] = createSignal<SliceMeta[]>([]);
+  const [sliceSlug, setSliceSlug] = createSignal<string>(props.initialExplore?.sliceSlug || "overview");
   const [sliceTree, setSliceTree] = createSignal<SliceTreeResponse | null>(null);
   const [allNodes, setAllNodes] = createSignal<GraphNodeView[]>([]);
   const [ego, setEgo] = createSignal<EgoGraphResponse | null>(null);
   const [loadingEgo, setLoadingEgo] = createSignal(false);
 
+  const effectiveSlices = (): SliceMeta[] =>
+    slices().length > 0 ? slices() : ((props.initialExplore?.slices ?? []) as SliceMeta[]);
+  const activeSliceMeta = () => effectiveSlices().find((s) => s.slug === sliceSlug());
   const effectiveSliceTree = (): SliceTreeResponse | null =>
     sliceTree() ??
-    (sliceSlug() === (props.initialExplore?.sliceSlug || "abstraction")
+    (sliceSlug() === (props.initialExplore?.sliceSlug || "overview")
       ? (props.initialExplore?.sliceTree ?? null)
       : null);
   const effectiveNodes = (): GraphNodeView[] =>
@@ -72,10 +84,27 @@ export default function ExplorePage(props: { initialExplore?: any }) {
       if (requestedFocus && requestedFocus !== props.initialExplore?.focusKey) {
         void focusNode(requestedFocus);
       }
+      if (!props.initialExplore?.slices?.length) {
+        void (async () => {
+          const sr = await fetch("/api/v1/graph/slices");
+          if (sr.ok) {
+            const sd = await sr.json();
+            setSlices(sd.slices || []);
+          }
+        })();
+      }
       return;
     }
     void (async () => {
-      await loadSlice("abstraction");
+      const sr = await fetch("/api/v1/graph/slices");
+      let loadedSlices: SliceMeta[] = [];
+      if (sr.ok) {
+        const sd = await sr.json();
+        loadedSlices = sd.slices || [];
+        setSlices(loadedSlices);
+      }
+      const firstSlug = loadedSlices[0]?.slug || "overview";
+      await loadSlice(firstSlug);
       let nodes: GraphNodeView[] = [];
       const nr = await fetch("/api/v1/graph/nodes");
       if (nr.ok) {
@@ -140,19 +169,18 @@ export default function ExplorePage(props: { initialExplore?: any }) {
           Pick a view below and select any article to see everything it connects to.
         </p>
         <div class="mswiki-scroll-clean pt-2 w-full max-w-full overflow-x-auto md:overflow-visible px-1.5 py-1.5">
-          <HaloSegmented
-            class="w-full min-w-[34rem] md:min-w-0"
-            ariaLabel="Browsing view"
-            value={sliceSlug()}
-            onValueChange={(v) => void loadSlice(v)}
-            items={[
-              { value: "abstraction", label: "Big Picture" },
-              { value: "implementation", label: "Under the Hood" },
-              { value: "cloud_interop", label: "Cloud & Interop" },
-              { value: "dependency", label: "Dependencies" },
-              { value: "sources", label: "Sources" },
-            ]}
-          />
+          <Show
+            when={effectiveSlices().length > 0}
+            fallback={<Skeleton class="h-10 w-full rounded-[var(--radius-pill)]" />}
+          >
+            <HaloSegmented
+              class="w-full min-w-[34rem] md:min-w-0"
+              ariaLabel="Browsing view"
+              value={sliceSlug()}
+              onValueChange={(v) => void loadSlice(v)}
+              items={effectiveSlices().map((s) => ({ value: s.slug, label: s.name }))}
+            />
+          </Show>
         </div>
       </div>
 
@@ -161,7 +189,7 @@ export default function ExplorePage(props: { initialExplore?: any }) {
         <Card class="min-w-0 min-h-[24rem] w-full overflow-hidden lg:col-span-5 p-5 space-y-4">
           <div class="eyebrow inline-flex items-center gap-1.5">
             <LayersIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
-            {VIEW_LABELS[sliceSlug()] || "Browse View"}
+            {activeSliceMeta()?.name || effectiveSliceTree()?.slice?.name || "Browse View"}
           </div>
           <Show
             when={effectiveSliceTree()}

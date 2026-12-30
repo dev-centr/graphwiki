@@ -393,6 +393,36 @@ export function createGraphWikiApi(defaults) {
                 "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
             });
         }
+        if (path === "/api/v1/graph/slices" && method === "POST") {
+            if (auth.role !== "admin")
+                return json({ error: "Admin sign-in required." }, 403);
+            const body = (await req.json().catch(() => ({})));
+            if (!body.slug || !body.name || !Array.isArray(body.edgeTypes) || !Array.isArray(body.rootKinds)) {
+                return json({ error: "slug, name, edgeTypes[], and rootKinds[] are required." }, 400);
+            }
+            try {
+                const slice = graph.upsertSlice({
+                    slug: String(body.slug),
+                    name: String(body.name),
+                    description: body.description ? String(body.description) : "",
+                    edgeTypes: body.edgeTypes.map(String),
+                    rootKinds: body.rootKinds.map(String),
+                    includeContextual: Boolean(body.includeContextual),
+                    sortOrder: body.sortOrder !== undefined ? Number(body.sortOrder) : undefined,
+                });
+                return json({ slice }, 201);
+            }
+            catch (err) {
+                return json({ error: err instanceof Error ? err.message : String(err) }, 400);
+            }
+        }
+        const sliceDelMatch = path.match(/^\/api\/v1\/graph\/slices\/([^/]+)$/);
+        if (sliceDelMatch && method === "DELETE") {
+            if (auth.role !== "admin")
+                return json({ error: "Admin sign-in required." }, 403);
+            const ok = graph.deleteSlice(decodeURIComponent(sliceDelMatch[1]));
+            return ok ? json({ ok: true }) : json({ error: "Slice not found." }, 404);
+        }
         const sliceMatch = path.match(/^\/api\/v1\/graph\/slice\/([^/]+)$/);
         if (sliceMatch && method === "GET") {
             const result = graph.getSliceTree(decodeURIComponent(sliceMatch[1]));

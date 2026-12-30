@@ -84,9 +84,8 @@ function ArticleSwitch() {
 function ExploreSwitch() {
   const isClassic = useIsClassic();
   const [searchParams] = useSearchParams();
-  const ssrExplore = createMemo(() =>
-    loadExploreServer(typeof searchParams.focus === "string" ? searchParams.focus : undefined)
-  );
+  const focusKey = () => (typeof searchParams.focus === "string" ? searchParams.focus : "");
+  const ssrExplore = createMemo(() => loadExploreServer(focusKey()));
   return (
     <Show when={isClassic()} fallback={<ExplorePage initialExplore={ssrExplore()} />}>
       <ClassicExplorePage initialExplore={ssrExplore()} />

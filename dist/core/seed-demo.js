@@ -7,10 +7,10 @@ const DEMO_PAGES = [
         title: "Pelagic Ocean Zones",
         summary: "Vertical stratification of the open ocean from sunlit epipelagic waters down to pitch-black abyssal plains.",
         categories: ["Ocean Zones", "Habitats"],
-        nodeKey: "abs:pelagic-zones",
-        entityKind: "abstraction",
+        nodeKey: "zone:pelagic",
+        entityKind: "zone",
         entryPointTier: 1,
-        sliceTags: ["abstraction"],
+        sliceTags: ["overview", "habitats"],
         body: `## Overview
 Marine biologists divide the open water column into five depth zones defined by sunlight penetration, hydrostatic pressure, and temperature gradients.
 
@@ -24,10 +24,10 @@ Marine biologists divide the open water column into five depth zones defined by 
         title: "Marine Cetaceans",
         summary: "Fully aquatic marine mammals including baleen giants and echolocating toothed whales, dolphins, and porpoises.",
         categories: ["Marine Mammals", "Taxonomy"],
-        nodeKey: "abs:cetaceans",
-        entityKind: "abstraction",
+        nodeKey: "group:cetaceans",
+        entityKind: "group",
         entryPointTier: 1,
-        sliceTags: ["abstraction"],
+        sliceTags: ["overview", "species"],
         body: `## Overview
 Cetaceans evolved from terrestrial artiodactyl ancestors roughly 50 million years ago into streamlined ocean swimmers spanning polar pack ice to tropical trenches.
 
@@ -40,10 +40,10 @@ Cetaceans evolved from terrestrial artiodactyl ancestors roughly 50 million year
         title: "Coral Reef Symbiosis",
         summary: "Mutualistic partnership between reef-building stony corals, photosynthetic zooxanthellae, and reef fauna.",
         categories: ["Ecology", "Habitats"],
-        nodeKey: "abs:reef-symbiosis",
-        entityKind: "abstraction",
+        nodeKey: "group:reef-symbiosis",
+        entityKind: "group",
         entryPointTier: 1,
-        sliceTags: ["abstraction"],
+        sliceTags: ["overview", "habitats"],
         body: `## Overview
 Coral reefs thrive in nutrient-poor tropical seas because stony coral polyps shelter photosynthetic algae (*Symbiodiniaceae*) that supply up to 90% of the host's daily energy.
 
@@ -55,10 +55,10 @@ Coral reefs thrive in nutrient-poor tropical seas because stony coral polyps she
         title: "Chemosynthetic Deep Sea",
         summary: "Sunlight-free food webs powered by bacteria oxidizing hydrogen sulfide and methane emerging from the seafloor.",
         categories: ["Deep Sea", "Ecology"],
-        nodeKey: "abs:chemosynthesis",
-        entityKind: "abstraction",
+        nodeKey: "group:chemosynthesis",
+        entityKind: "group",
         entryPointTier: 1,
-        sliceTags: ["abstraction"],
+        sliceTags: ["overview", "habitats"],
         body: `## Overview
 Far below the reach of sunlight, chemosynthetic microbes convert volcanic fluids and dissolved minerals into organic carbon that sustains dense oasis communities.
 
@@ -70,10 +70,10 @@ Far below the reach of sunlight, chemosynthetic microbes convert volcanic fluids
         title: "Blue Whale",
         summary: "The largest animal on Earth, migrating thousands of kilometers annually between polar krill blooms and temperate calving grounds.",
         categories: ["Whales", "Marine Mammals"],
-        nodeKey: "impl:blue-whale",
-        entityKind: "implementation",
+        nodeKey: "species:blue-whale",
+        entityKind: "species",
         entryPointTier: 1,
-        sliceTags: ["implementation"],
+        sliceTags: ["species"],
         body: `## Overview
 The blue whale (*Balaenoptera musculus*) is a rorqual baleen whale capable of engulfing up to 90 metric tons of krill-laden water in a single lunge dive. Its low-frequency 14–20 Hz songs travel hundreds of kilometers through the deep sound channel.
 
@@ -100,10 +100,10 @@ The blue whale (*Balaenoptera musculus*) is a rorqual baleen whale capable of en
         title: "Giant Squid",
         summary: "Elusive deep-water cephalopod equipped with the largest eyes in the animal kingdom and serrated feeding tentacle clubs.",
         categories: ["Cephalopods", "Deep Sea"],
-        nodeKey: "impl:giant-squid",
-        entityKind: "implementation",
+        nodeKey: "species:giant-squid",
+        entityKind: "species",
         entryPointTier: 1,
-        sliceTags: ["implementation"],
+        sliceTags: ["species"],
         body: `## Overview
 The giant squid (*Architeuthis dux*) inhabits continental slopes and submarine canyons in the mesopelagic twilight zone, growing up to 12–13 meters from mantle tip to feeding tentacles.
 
@@ -119,10 +119,10 @@ The giant squid (*Architeuthis dux*) inhabits continental slopes and submarine c
         title: "Orca",
         summary: "Apex oceanic dolphin organized into matrilineal pods with distinct vocal dialects and specialized prey cultures.",
         categories: ["Whales", "Marine Mammals"],
-        nodeKey: "impl:orca",
-        entityKind: "subsystem",
-        entryPointTier: 0,
-        sliceTags: ["implementation"],
+        nodeKey: "species:orca",
+        entityKind: "species",
+        entryPointTier: 1,
+        sliceTags: ["species"],
         body: `## Overview
 Orcas (*Orcinus orca*) are the largest members of the dolphin family (*Delphinidae*) and occupy every ocean basin from Antarctic sea ice to warm equatorial currents.
 
@@ -134,10 +134,10 @@ Different ecotypes rarely interbreed and maintain completely separate foraging t
         title: "Great Barrier Reef",
         summary: "World's largest coral reef ecosystem spanning roughly 2,900 individual reefs off the coast of Queensland, Australia.",
         categories: ["Reefs", "Habitats"],
-        nodeKey: "cloud:coral-reef",
-        entityKind: "cloud_service",
+        nodeKey: "habitat:coral-reef",
+        entityKind: "habitat",
         entryPointTier: 1,
-        sliceTags: ["cloud_interop"],
+        sliceTags: ["habitats"],
         body: `## Overview
 Visible from low Earth orbit, the Great Barrier Reef supports over 1,500 fish species, 400 coral species, sea turtles, manta rays, and seasonal humpback nurseries in sunlit shallow lagoons.
 
@@ -151,10 +151,10 @@ Its calcium carbonate architecture is built through [[Coral_Reef_Symbiosis|coral
         title: "Hydrothermal Vent Ecosystems",
         summary: "Deep-sea volcanic oases where superheated mineral plumes support dense clusters of giant tube worms and vent crabs.",
         categories: ["Deep Sea", "Habitats"],
-        nodeKey: "cloud:hydrothermal-vents",
-        entityKind: "cloud_service",
+        nodeKey: "habitat:hydrothermal-vents",
+        entityKind: "habitat",
         entryPointTier: 0,
-        sliceTags: ["cloud_interop"],
+        sliceTags: ["habitats"],
         body: `## Overview
 Black smoker chimneys form along mid-ocean ridges where seawater percolates through hot basaltic crust, heats above 350 °C, and erupts back into near-freezing abyssal water rich in metal sulfides.
 
@@ -169,7 +169,7 @@ Giant tube worms (*Riftia pachyptila*) lack mouths and digestive tracts, relying
         summary: "Curated index of public oceanographic expeditions, acoustic whale surveys, and deep-sea ROV image archives.",
         categories: ["Sources"],
         nodeKey: "src:ocean-catalog",
-        entityKind: "source_repo",
+        entityKind: "source",
         entryPointTier: 1,
         sliceTags: ["sources"],
         body: `## Primary Expeditions & Archives
@@ -179,17 +179,17 @@ Giant tube worms (*Riftia pachyptila*) lack mouths and digestive tracts, relying
     },
 ];
 const DEMO_EDGES = [
-    ["abs:cetaceans", "impl:blue-whale", "implements", 1],
-    ["abs:cetaceans", "impl:orca", "contains", 1],
-    ["abs:pelagic-zones", "impl:giant-squid", "implements", 1],
-    ["abs:reef-symbiosis", "cloud:coral-reef", "implements", 1],
-    ["abs:chemosynthesis", "cloud:hydrothermal-vents", "implements", 1],
-    ["impl:orca", "impl:blue-whale", "depends_on", 0],
-    ["impl:giant-squid", "abs:pelagic-zones", "depends_on", 0],
-    ["cloud:hydrothermal-vents", "abs:pelagic-zones", "depends_on", 0],
-    ["src:ocean-catalog", "impl:blue-whale", "documents", 1],
-    ["src:ocean-catalog", "impl:giant-squid", "documents", 1],
-    ["src:ocean-catalog", "cloud:hydrothermal-vents", "documents", 1],
+    ["group:cetaceans", "species:blue-whale", "includes", 1],
+    ["group:cetaceans", "species:orca", "includes", 1],
+    ["zone:pelagic", "species:giant-squid", "inhabits", 1],
+    ["group:reef-symbiosis", "habitat:coral-reef", "symbiotic_with", 1],
+    ["group:chemosynthesis", "habitat:hydrothermal-vents", "powered_by", 1],
+    ["species:orca", "species:blue-whale", "preys_on", 0],
+    ["species:giant-squid", "zone:pelagic", "depends_on", 0],
+    ["habitat:hydrothermal-vents", "zone:pelagic", "depends_on", 0],
+    ["src:ocean-catalog", "species:blue-whale", "documents", 1],
+    ["src:ocean-catalog", "species:giant-squid", "documents", 1],
+    ["src:ocean-catalog", "habitat:hydrothermal-vents", "documents", 1],
 ];
 /** Idempotent marine-themed sample cross-wiki links showing Friend Wiki, Subscribed To, and Subscriber buckets. */
 function seedDemoFederationConnections(db) {
@@ -245,8 +245,55 @@ export function seedDemoDatabase(db) {
     for (const [from, to, edgeType, rootEligible] of DEMO_EDGES) {
         graph.addEdge({ fromNodeKey: from, toNodeKey: to, edgeType, rootEligible: Boolean(rootEligible) });
     }
-    const whale = graph.getNodeByKey("impl:blue-whale");
-    const squid = graph.getNodeByKey("impl:giant-squid");
+    // Configure Ocean Wiki's own marine-biology relationship views in the database
+    db.prepare("DELETE FROM slice_definitions").run();
+    graph.upsertSlice({
+        slug: "overview",
+        name: "Ocean Overview",
+        description: "Zones, groups, habitats, and major marine relationships.",
+        edgeTypes: ["includes", "inhabits", "symbiotic_with", "powered_by"],
+        rootKinds: ["zone", "group"],
+        includeContextual: false,
+        sortOrder: 1,
+    });
+    graph.upsertSlice({
+        slug: "species",
+        name: "Species & Life",
+        description: "Marine taxa, groups, and predator-prey links.",
+        edgeTypes: ["includes", "preys_on", "inhabits"],
+        rootKinds: ["group", "species"],
+        includeContextual: true,
+        sortOrder: 2,
+    });
+    graph.upsertSlice({
+        slug: "habitats",
+        name: "Habitats",
+        description: "Ocean zones, coral reefs, vents, and ecosystem dependencies.",
+        edgeTypes: ["inhabits", "symbiotic_with", "powered_by", "depends_on"],
+        rootKinds: ["zone", "habitat"],
+        includeContextual: true,
+        sortOrder: 3,
+    });
+    graph.upsertSlice({
+        slug: "food_web",
+        name: "Food Web",
+        description: "Predation, symbiosis, energy sources, and habitat dependencies.",
+        edgeTypes: ["preys_on", "depends_on", "symbiotic_with", "powered_by"],
+        rootKinds: ["species", "habitat", "group", "zone"],
+        includeContextual: true,
+        sortOrder: 4,
+    });
+    graph.upsertSlice({
+        slug: "sources",
+        name: "Field Archives",
+        description: "Oceanographic expeditions, surveys, and reference catalogs.",
+        edgeTypes: ["documents", "observed_in"],
+        rootKinds: ["source"],
+        includeContextual: false,
+        sortOrder: 5,
+    });
+    const whale = graph.getNodeByKey("species:blue-whale");
+    const squid = graph.getNodeByKey("species:giant-squid");
     if (whale) {
         graph.addClaim({
             nodeId: whale.id,

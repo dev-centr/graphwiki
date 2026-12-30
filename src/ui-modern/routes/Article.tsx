@@ -42,19 +42,25 @@ export default function ArticlePage(props: { initialData?: any }) {
   const [loading, setLoading] = createSignal(false);
   const [data, setData] = createSignal<any>(null);
   const [error, setError] = createSignal<string | null>(null);
-  const [activeSlice, setActiveSlice] = createSignal("abstraction");
+  const [slices, setSlices] = createSignal<Array<{ slug: string; name: string }>>([]);
+  const [activeSlice, setActiveSlice] = createSignal<string>(props.initialData?.initialSliceSlug || "overview");
   const [sliceTree, setSliceTree] = createSignal<SliceTreeResponse | null>(null);
   const [history, setHistory] = createSignal<any[]>([]);
   const [historySlug, setHistorySlug] = createSignal<string | null>(null);
   const [activeTab, setActiveTab] = createSignal(0);
 
+  const effectiveSlices = (): Array<{ slug: string; name: string }> =>
+    slices().length > 0 ? slices() : ((props.initialData?.slices ?? []) as Array<{ slug: string; name: string }>);
   const effectiveData = () =>
     (data()?.page?.slug === currentSlug() ? data() : null) ??
     (props.initialData?.page?.slug === currentSlug() ? props.initialData : null);
   const effectiveHistory = () =>
     historySlug() === currentSlug() && history().length > 0 ? history() : (effectiveData()?.revisions ?? []);
   const effectiveSliceTree = () =>
-    sliceTree() ?? (activeSlice() === "abstraction" ? (effectiveData()?.initialSlice ?? null) : null);
+    sliceTree() ??
+    (activeSlice() === (effectiveData()?.initialSliceSlug || "overview")
+      ? (effectiveData()?.initialSlice ?? null)
+      : null);
   const enabledFormats = (): DocumentFormat[] =>
     config().enabledFormats?.length ? config().enabledFormats : ["markdown"];
 
@@ -131,7 +137,16 @@ export default function ArticlePage(props: { initialData?: any }) {
     () => activeSlice(),
     (slug) => {
       if (typeof window === "undefined") return;
-      if (slug === "abstraction" && effectiveSliceTree()) return;
+      if (!effectiveSlices().length) {
+        void (async () => {
+          const sr = await fetch("/api/v1/graph/slices");
+          if (sr.ok) {
+            const loaded = ((await sr.json()).slices || []) as Array<{ slug: string; name: string }>;
+            setSlices(loaded);
+          }
+        })();
+      }
+      if (slug === (effectiveData()?.initialSliceSlug || "overview") && effectiveSliceTree()) return;
       void loadSlice(slug);
     }
   );
@@ -267,11 +282,9 @@ export default function ArticlePage(props: { initialData?: any }) {
                   Browse by View
                 </div>
                 <Select value={activeSlice()} onChange={(e) => void loadSlice(e.currentTarget.value)} aria-label="Select browsing view">
-                  <option value="abstraction">Big Picture</option>
-                  <option value="implementation">Under the Hood</option>
-                  <option value="cloud_interop">Cloud &amp; Integrations</option>
-                  <option value="dependency">Dependencies</option>
-                  <option value="sources">Reference Sources</option>
+                  <For each={effectiveSlices()}>
+                    {(s) => <option value={s.slug}>{s.name}</option>}
+                  </For>
                 </Select>
                 <div class="min-h-[14rem] max-h-64 overflow-y-auto pr-1 text-xs space-y-1.5 mswiki-scroll-clean">
                   <Show

@@ -83,6 +83,8 @@ export async function loadArticleServer(slug: string) {
     )
     .all(page.id) as any[];
   const uuid = fed.ensurePageIdentity(Number(page.id), String(page.slug)).pageUuid;
+  const slices = graph.listSlices();
+  const defaultSliceSlug = slices[0]?.slug || "overview";
 
   return {
     page: {
@@ -103,21 +105,26 @@ export async function loadArticleServer(slug: string) {
     ego,
     claims,
     revisions,
-    initialSlice: graph.getSliceTree("abstraction"),
+    slices,
+    initialSliceSlug: defaultSliceSlug,
+    initialSlice: graph.getSliceTree(defaultSliceSlug),
   };
 }
 
-export async function loadExploreServer(focus?: string) {
+export async function loadExploreServer(focus = "") {
   const db = getDemoDb();
   const graph = new GraphRepository(db);
-  const sliceTree = graph.getSliceTree("abstraction");
+  const slices = graph.listSlices();
+  const defaultSliceSlug = slices[0]?.slug || "overview";
+  const sliceTree = graph.getSliceTree(defaultSliceSlug);
   const nodes = graph.listNodes();
   const defaultFocus = nodes.find((n) => n.entry_point_tier === 1)?.node_key || nodes[0]?.node_key || "";
   const focusKey = focus && nodes.some((n) => n.node_key === focus) ? focus : defaultFocus;
   const ego = focusKey ? graph.getEgoGraph(focusKey) : null;
 
   return {
-    sliceSlug: "abstraction",
+    slices,
+    sliceSlug: defaultSliceSlug,
     sliceTree,
     nodes,
     focusKey,

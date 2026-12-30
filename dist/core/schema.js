@@ -109,14 +109,6 @@ CREATE TABLE IF NOT EXISTS slice_definitions (
   sort_order INTEGER NOT NULL DEFAULT 0
 );
 
-INSERT OR IGNORE INTO slice_definitions (slug, name, description, edge_types_json, root_kinds_json, include_contextual, sort_order)
-VALUES
-  ('abstraction', 'Abstraction Slice', 'Core concepts mapped to concrete implementations and aliases.', '["contains","implements","aliases"]', '["abstraction"]', 0, 1),
-  ('implementation', 'Implementation Slice', 'Concrete subsystems, components, policies, and runtime hierarchies.', '["contains","configured_by","implements"]', '["subsystem","implementation"]', 0, 2),
-  ('cloud_interop', 'Cloud & Interop', 'Services, gateways, integrations, and cross-system interfaces.', '["contains","configured_by","implements","depends_on"]', '["cloud_service","interop_app"]', 0, 3),
-  ('dependency', 'Dependency Lens', 'Global lens surfacing contextual depends_on, conflicts_with, and supersedes edges.', '["depends_on","conflicts_with","supersedes","configured_by"]', '["abstraction","subsystem","cloud_service","interop_app"]', 1, 4),
-  ('sources', 'Reference Sources', 'Specifications, repositories, papers, and primary data dumps mapped to entities.', '["documents","observed_in","aliases"]', '["source_repo"]', 0, 5);
-
 CREATE TABLE IF NOT EXISTS user_badges (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER,
@@ -385,6 +377,17 @@ export function openGraphWikiDb(explicitPath) {
     }
     db.exec("PRAGMA foreign_keys = OFF;");
     db.exec(GRAPHWIKI_SCHEMA_SQL);
+    const sliceCount = db.prepare("SELECT COUNT(*) AS c FROM slice_definitions").get().c;
+    if (sliceCount === 0) {
+        db.exec(`
+      INSERT INTO slice_definitions (slug, name, description, edge_types_json, root_kinds_json, include_contextual, sort_order)
+      VALUES
+        ('overview', 'Overview', 'Top-level concepts and how they branch into specific topics.', '["contains","implements","aliases","includes"]', '["concept","topic","category"]', 0, 1),
+        ('structure', 'Structure', 'Parent-child and part-of hierarchies across articles.', '["contains","part_of","includes","implements"]', '["topic","entity","category"]', 0, 2),
+        ('connections', 'Connections', 'Cross-cutting relationships such as dependencies, influences, and related topics.', '["depends_on","related_to","conflicts_with","supersedes"]', '["concept","topic","entity"]', 1, 3),
+        ('sources', 'Sources', 'Primary references, archives, and citations linked to articles.', '["documents","observed_in","references","aliases"]', '["source","source_repo"]', 0, 4);
+    `);
+    }
     return db;
 }
 export function slugifyTitle(title) {

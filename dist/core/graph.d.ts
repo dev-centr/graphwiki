@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
-export type EntityKind = "abstraction" | "implementation" | "subsystem" | "registry_key" | "policy_admx" | "cloud_service" | "interop_app" | "source_repo" | "concept";
-export type EdgeType = "implements" | "aliases" | "contains" | "configured_by" | "observed_in" | "depends_on" | "supersedes" | "conflicts_with" | "documents" | "related_to";
+export type EntityKind = "concept" | "topic" | "category" | "entity" | "source" | (string & {});
+export type EdgeType = "contains" | "implements" | "aliases" | "related_to" | "depends_on" | "supersedes" | "conflicts_with" | "documents" | "observed_in" | (string & {});
 export interface GraphNodeView {
     id: number;
     node_key: string;
@@ -68,6 +68,25 @@ export declare class GraphRepository {
         include_contextual: boolean;
         sort_order: number;
     }[];
+    upsertSlice(input: {
+        slug: string;
+        name: string;
+        description?: string;
+        edgeTypes: string[];
+        rootKinds: string[];
+        includeContextual?: boolean;
+        sortOrder?: number;
+    }): {
+        id: number;
+        slug: string;
+        name: string;
+        description: string;
+        edge_types: EdgeType[];
+        root_kinds: EntityKind[];
+        include_contextual: boolean;
+        sort_order: number;
+    };
+    deleteSlice(slug: string): boolean;
     getSliceTree(sliceSlug: string): {
         slice: {
             id: number;

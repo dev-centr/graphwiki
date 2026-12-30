@@ -6,42 +6,53 @@ import { useSiteConfig } from "../../ui-modern/lib/site-config-context.tsx";
 import type { EgoEdgeItem, EgoGraphResponse, GraphNodeView, SliceTreeNode, SliceTreeResponse } from "../../ui-modern/lib/types.ts";
 import { useClassicPage } from "../lib/classic-page-context.tsx";
 
-const VIEW_ITEMS = [
-  { value: "abstraction", label: "Big Picture" },
-  { value: "implementation", label: "Under the Hood" },
-  { value: "cloud_interop", label: "Cloud & Interop" },
-  { value: "dependency", label: "Dependencies" },
-  { value: "sources", label: "Sources" },
-];
+interface SliceMeta {
+  slug: string;
+  name: string;
+  description?: string;
+}
 
 const RELATION_LABELS: Record<string, string> = {
   implements: "Implements",
+  includes: "Includes",
   contains: "Includes",
+  inhabits: "Inhabits",
+  preys_on: "Preys on",
+  symbiotic_with: "Symbiotic with",
+  powered_by: "Powered by",
   configured_by: "Configured by",
   depends_on: "Depends on",
   conflicts_with: "Conflicts with",
   supersedes: "Replaces",
   documents: "Documented in",
   observed_in: "Observed in",
+  references: "References",
   aliases: "Also known as",
 };
 
-const friendlyRelation = (raw: string) => RELATION_LABELS[raw] || raw.replace(/_/g, " ");
+const friendlyRelation = (raw: string) => {
+  if (RELATION_LABELS[raw]) return RELATION_LABELS[raw];
+  const label = raw.replace(/_/g, " ");
+  return label.charAt(0).toUpperCase() + label.slice(1);
+};
 
 export default function ClassicExplorePage(props: { initialExplore?: any }) {
   const { config } = useSiteConfig();
   const { setToc, setCurrentSlug, setRightRailExtra } = useClassicPage();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [sliceSlug, setSliceSlug] = createSignal("abstraction");
+  const [slices, setSlices] = createSignal<SliceMeta[]>([]);
+  const [sliceSlug, setSliceSlug] = createSignal<string>(props.initialExplore?.sliceSlug || "overview");
   const [sliceTree, setSliceTree] = createSignal<SliceTreeResponse | null>(null);
   const [allNodes, setAllNodes] = createSignal<GraphNodeView[]>([]);
   const [ego, setEgo] = createSignal<EgoGraphResponse | null>(null);
   const [loadingEgo, setLoadingEgo] = createSignal(false);
 
+  const effectiveSlices = (): SliceMeta[] =>
+    slices().length > 0 ? slices() : ((props.initialExplore?.slices ?? []) as SliceMeta[]);
   const effectiveSliceTree = (): SliceTreeResponse | null =>
     sliceTree() ??
-    (sliceSlug() === (props.initialExplore?.sliceSlug || "abstraction")
+    (sliceSlug() === (props.initialExplore?.sliceSlug || "overview")
       ? (props.initialExplore?.sliceTree ?? null)
       : null);
   const effectiveNodes = (): GraphNodeView[] =>
@@ -78,11 +89,23 @@ export default function ClassicExplorePage(props: { initialExplore?: any }) {
       if (requestedFocus && requestedFocus !== props.initialExplore?.focusKey) {
         void focusNode(requestedFocus);
       }
+      if (!props.initialExplore?.slices?.length) {
+        void (async () => {
+          const sr = await fetch("/api/v1/graph/slices");
+          if (sr.ok) setSlices((await sr.json()).slices || []);
+        })();
+      }
       return;
     }
 
     void (async () => {
-      await loadSlice("abstraction");
+      const sr = await fetch("/api/v1/graph/slices");
+      let loadedSlices: SliceMeta[] = [];
+      if (sr.ok) {
+        loadedSlices = (await sr.json()).slices || [];
+        setSlices(loadedSlices);
+      }
+      await loadSlice(loadedSlices[0]?.slug || "overview");
       let nodes: GraphNodeView[] = [];
       const nr = await fetch("/api/v1/graph/nodes");
       if (nr.ok) {
@@ -157,14 +180,14 @@ export default function ClassicExplorePage(props: { initialExplore?: any }) {
       </div>
 
       <div id="explorer-views" style={{ display: "flex", gap: "0.45rem", "flex-wrap": "wrap", margin: "0.9rem 0" }}>
-        <For each={VIEW_ITEMS}>
+        <For each={effectiveSlices()}>
           {(item) => (
             <button
               type="button"
-              class={`hybrid-btn ${sliceSlug() === item.value ? "hybrid-btn-primary" : ""}`}
-              onClick={() => void loadSlice(item.value)}
+              class={`hybrid-btn ${sliceSlug() === item.slug ? "hybrid-btn-primary" : ""}`}
+              onClick={() => void loadSlice(item.slug)}
             >
-              {item.label}
+              {item.name}
             </button>
           )}
         </For>

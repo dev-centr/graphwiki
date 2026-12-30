@@ -25,10 +25,10 @@ export function registerMsWikiWebMcp(navigate: (to: string) => void): void {
   const tools: ModelContextTool[] = [
     {
       name: "get_site_entrypoints",
-      description: "List canonical routes and navigation entry points on MSWiki.",
+      description: "List canonical routes and navigation entry points on this wiki.",
       inputSchema: { type: "object", properties: {} },
       execute: () => ({
-        site: "MSWiki (Unofficial Microsoft Ecosystem Wiki)",
+        site: document.title || "GraphWiki",
         routes: [
           { path: "/", label: "Compendium Home" },
           { path: "/about", label: "How it works" },
@@ -71,7 +71,7 @@ export function registerMsWikiWebMcp(navigate: (to: string) => void): void {
     },
     {
       name: "search_mswiki",
-      description: "Search MSWiki articles using full-text SQLite FTS5.",
+      description: "Search wiki articles using full-text SQLite FTS5.",
       inputSchema: {
         type: "object",
         properties: { q: { type: "string", description: "Search query" } },
@@ -88,7 +88,7 @@ export function registerMsWikiWebMcp(navigate: (to: string) => void): void {
       description: "Fetch the focus-relative ego-graph centered on a canonical entity node.",
       inputSchema: {
         type: "object",
-        properties: { nodeKey: { type: "string", description: "e.g., impl:winsxs" } },
+        properties: { nodeKey: { type: "string", description: "Entity node key (e.g., species:blue-whale)" } },
         required: ["nodeKey"],
       },
       execute: async (args) => {
@@ -99,24 +99,24 @@ export function registerMsWikiWebMcp(navigate: (to: string) => void): void {
     },
     {
       name: "switch_hierarchy_slice",
-      description: "Load a projected hierarchy tree slice (abstraction, implementation, cloud_interop, dependency, sources).",
+      description: "Load a database-defined relationship view slice by slug (call GET /api/v1/graph/slices for available views).",
       inputSchema: {
         type: "object",
         properties: { slice: { type: "string" } },
         required: ["slice"],
       },
       execute: async (args) => {
-        const slice = String(args.slice || "abstraction");
+        const slice = String(args.slice || "overview");
         const res = await fetch(`/api/v1/graph/slice/${encodeURIComponent(slice)}`);
         return res.json();
       },
     },
     {
       name: "navigate_to_page",
-      description: "Navigate the MSWiki UI to a route or wiki article slug.",
+      description: "Navigate the wiki UI to a route or article slug.",
       inputSchema: {
         type: "object",
-        properties: { path: { type: "string", description: "e.g., /wiki/WinSxS_and_Component_Store" } },
+        properties: { path: { type: "string", description: "e.g., /wiki/Main_Page" } },
         required: ["path"],
       },
       execute: (args) => {

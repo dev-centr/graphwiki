@@ -20,9 +20,9 @@ type MarketingTab = "overview" | "demos" | "extensions" | "pipeline" | "architec
 
 const FEATURES = [
   {
-    eyebrow: "Graph Projections",
-    title: "Store once, browse many views",
-    body: "Canonical entities project into Abstraction, Implementation, Cloud & Interop, and Reference Source trees without duplicating pages.",
+    eyebrow: "Graph-based model",
+    title: "Connect articles in complex ways.",
+    body: "Customize how your articles are related in the database. Never repeat yourself — browse the same articles from different angles based on relationship types.",
     icon: LayersIcon,
   },
   {
@@ -33,14 +33,14 @@ const FEATURES = [
   },
   {
     eyebrow: "Federation v1.1",
-    title: "Rename-safe cross-wiki links",
-    body: "Permissionless UUID-map subscriptions (ETag/304), HMAC WebSub webhooks, Atom/RSS feeds, and scoped partner handshakes.",
+    title: "Durable cross-wiki links",
+    body: "Link to 3rd-party GraphWiki sites without your links going stale when their articles get renamed or moved — powered by permissionless UUID maps, live feeds, and optional partner handshakes.",
     icon: GlobeIcon,
   },
   {
-    eyebrow: "Config Digests",
-    title: "Version-signed, diff-checked imports",
-    body: "Export instance branding signed with engine + schema versions and a SHA-256 hash. Imports preview every allowed change and block incompatible keys.",
+    eyebrow: "Backup with Git",
+    title: "Back up your whole wiki to Git",
+    body: "Save your articles and revision history straight to Git — or other version control systems like Mercurial or Jujutsu — so you always have a plain-text backup you own and can restore or move anywhere.",
     icon: ShieldCheckIcon,
   },
 ];
@@ -265,7 +265,7 @@ export default function App(props: { demoUrl: string }) {
                 <p class="max-w-xl text-base leading-relaxed text-[var(--ink-secondary)] sm:text-lg">
                   One decoupled engine — data model, parsers, graph projections, federation, and auth — powering{" "}
                   <strong>two complete web interfaces</strong> (Modern Fluent and Classic Vector 2022) plus an
-                  interactive <strong>Demo Admin</strong> sandbox with version-signed config digests.
+                  interactive <strong>Demo Admin</strong> sandbox you can try right in the browser.
                 </p>
                 <div class="flex flex-wrap gap-3 pt-1">
                   <Button size="lg" onClick={() => selectTab("demos")}>

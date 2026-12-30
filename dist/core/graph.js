@@ -110,6 +110,32 @@ export class GraphRepository {
             sort_order: Number(r.sort_order),
         }));
     }
+    upsertSlice(input) {
+        const slug = input.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        if (!slug)
+            throw new Error("Invalid slice slug");
+        const name = input.name.trim();
+        if (!name)
+            throw new Error("Slice name is required");
+        const edgeTypes = Array.from(new Set(input.edgeTypes.map((e) => e.trim()).filter(Boolean)));
+        const rootKinds = Array.from(new Set(input.rootKinds.map((k) => k.trim()).filter(Boolean)));
+        this.db
+            .prepare(`INSERT INTO slice_definitions (slug, name, description, edge_types_json, root_kinds_json, include_contextual, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(slug) DO UPDATE SET
+           name = excluded.name,
+           description = excluded.description,
+           edge_types_json = excluded.edge_types_json,
+           root_kinds_json = excluded.root_kinds_json,
+           include_contextual = excluded.include_contextual,
+           sort_order = excluded.sort_order`)
+            .run(slug, name, input.description?.trim() ?? "", JSON.stringify(edgeTypes), JSON.stringify(rootKinds), input.includeContextual ? 1 : 0, Number.isFinite(input.sortOrder) ? Number(input.sortOrder) : 10);
+        return this.listSlices().find((s) => s.slug === slug);
+    }
+    deleteSlice(slug) {
+        const info = this.db.prepare("DELETE FROM slice_definitions WHERE slug = ?").run(slug.trim().toLowerCase());
+        return Number(info.changes || 0) > 0;
+    }
     getSliceTree(sliceSlug) {
         const slices = this.listSlices();
         const slice = slices.find((s) => s.slug === sliceSlug);
@@ -155,6 +181,9 @@ export class GraphRepository {
         });
         if (rootCandidates.length === 0) {
             rootCandidates = nodes.filter((n) => n.entry_point_tier === 1 && (rootKinds.size === 0 || rootKinds.has(n.entity_kind)));
+        }
+        if (rootCandidates.length === 0) {
+            rootCandidates = nodes.filter((n) => (rootKinds.size === 0 || rootKinds.has(n.entity_kind)) && outgoing.has(n.id) && !hasParent.has(n.id));
         }
         const seen = new Set();
         const build = (node, edgeType, edgeLabel, ancestors, depth) => {

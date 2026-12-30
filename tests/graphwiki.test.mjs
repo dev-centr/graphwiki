@@ -174,11 +174,18 @@ test("Core demo seed supports graph slices, ego-graph, and FTS5 search", async (
   assert.ok(ov.stats.pages >= 10);
   assert.ok(ov.stats.edges >= 10);
 
-  const abs = await (await api(new Request("http://demo.test/api/v1/graph/slice/abstraction"))).json();
-  assert.ok(abs.roots.length >= 3);
+  const slices = await (await api(new Request("http://demo.test/api/v1/graph/slices"))).json();
+  assert.ok(slices.slices.some((s) => s.slug === "overview" && s.name === "Ocean Overview"));
+  assert.ok(slices.slices.some((s) => s.slug === "habitats" && s.name === "Habitats"));
 
-  const ego = await (await api(new Request("http://demo.test/api/v1/graph/ego/impl%3Ablue-whale"))).json();
-  assert.equal(ego.focus.node_key, "impl:blue-whale");
+  const overviewSlice = await (await api(new Request("http://demo.test/api/v1/graph/slice/overview"))).json();
+  assert.ok(overviewSlice.roots.length >= 3);
+
+  const habitatsSlice = await (await api(new Request("http://demo.test/api/v1/graph/slice/habitats"))).json();
+  assert.ok(habitatsSlice.roots.length >= 1);
+
+  const ego = await (await api(new Request("http://demo.test/api/v1/graph/ego/species%3Ablue-whale"))).json();
+  assert.equal(ego.focus.node_key, "species:blue-whale");
 
   const search = await (await api(new Request("http://demo.test/api/v1/search?q=Whale"))).json();
   assert.ok(search.results.some((r) => r.slug === "Blue_Whale"));
@@ -495,4 +502,61 @@ test("seedDemoDatabase populates Ocean Wiki sample Friend Wiki, Subscribed To, a
   assert.equal(peers.friends[0].prefix, "deepsea");
   assert.equal(peers.subscribedTo[0].prefix, "acoustics");
   assert.equal(peers.subscribers[0].prefix, "tidepool");
+});
+
+test("Admins can define custom relationship views in slice_definitions via API", async () => {
+  const db = openGraphWikiDb(":memory:");
+  seedDemoDatabase(db);
+  process.env.GRAPHWIKI_API_TOKEN = "test-slice-admin";
+  try {
+    const api = createGraphWikiApi({ db, baseConfig: { siteName: "Ocean Wiki" } });
+    const headers = { Authorization: "Bearer test-slice-admin", "Content-Type": "application/json" };
+
+    // Unauthenticated rejected
+    const denied = await api(
+      new Request("http://ocean.test/api/v1/graph/slices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug: "predation",
+          name: "Predation",
+          edgeTypes: ["preys_on"],
+          rootKinds: ["species"],
+        }),
+      })
+    );
+    assert.equal(denied.status, 403);
+
+    // Admin creates custom view
+    const createRes = await api(
+      new Request("http://ocean.test/api/v1/graph/slices", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          slug: "predation",
+          name: "Predation",
+          description: "Apex predator relationships.",
+          edgeTypes: ["preys_on"],
+          rootKinds: ["species"],
+          includeContextual: true,
+          sortOrder: 9,
+        }),
+      })
+    );
+    assert.equal(createRes.status, 201);
+    const created = await createRes.json();
+    assert.equal(created.slice.slug, "predation");
+
+    const tree = await (await api(new Request("http://ocean.test/api/v1/graph/slice/predation"))).json();
+    assert.equal(tree.slice.name, "Predation");
+    assert.ok(tree.roots.some((r) => r.node.node_key === "species:orca"));
+
+    // Clean delete
+    const delRes = await api(new Request("http://ocean.test/api/v1/graph/slices/predation", { method: "DELETE", headers }));
+    assert.equal(delRes.status, 200);
+    const afterDel = await api(new Request("http://ocean.test/api/v1/graph/slice/predation"));
+    assert.equal(afterDel.status, 404);
+  } finally {
+    delete process.env.GRAPHWIKI_API_TOKEN;
+  }
 });

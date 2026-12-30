@@ -197,7 +197,7 @@ export class FederationService {
             coreModelVersion,
             instanceName: siteName,
             baseUrl: base,
-            interwikiPrefix: "mswiki",
+            interwikiPrefix: slugifyPrefixSafe(siteName) || "graphwiki",
             capabilities: ["uuid-map-v1", "delta-cursor", "atom-rss-feeds", "websub-webhooks", "one-way-subscriptions", "subscriber-notify", "scoped-partnerships"],
             capabilityMatrix: {
                 permissionless: PERMISSIONLESS_CAPABILITIES,
