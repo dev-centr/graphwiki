@@ -7,6 +7,7 @@ export default defineConfig({
     tailwindcss(),
     solid({
       ssr: true,
+      serverFunctions: true,
       start: {
         middleware: "src/server/middleware.ts",
         nodeServer: true,

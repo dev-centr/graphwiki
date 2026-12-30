@@ -29,17 +29,25 @@ const RELATION_LABELS: Record<string, string> = {
 
 const friendlyRelation = (raw: string) => RELATION_LABELS[raw] || raw.replace(/_/g, " ");
 
-export default function ClassicArticlePage() {
+export default function ClassicArticlePage(props: { initialData?: any }) {
   const params = useParams();
   const { user, openAuthModal } = useAuth();
   const { config } = useSiteConfig();
   const { setToc, setCurrentSlug, setRightRailExtra } = useClassicPage();
 
+  const currentSlug = () => params.slug || "Distributed_Consensus";
   const [mode, setMode] = createSignal<"read" | "edit" | "history">("read");
   const [loading, setLoading] = createSignal(false);
   const [data, setData] = createSignal<any>(null);
   const [history, setHistory] = createSignal<any[]>([]);
+  const [historySlug, setHistorySlug] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
+
+  const effectiveData = () =>
+    (data()?.page?.slug === currentSlug() ? data() : null) ??
+    (props.initialData?.page?.slug === currentSlug() ? props.initialData : null);
+  const effectiveHistory = () =>
+    historySlug() === currentSlug() && history().length > 0 ? history() : (effectiveData()?.revisions ?? []);
 
   const [editBody, setEditBody] = createSignal("");
   const [editFormat, setEditFormat] = createSignal<DocumentFormat>("markdown");
@@ -57,11 +65,64 @@ export default function ClassicArticlePage() {
   const enabledFormats = (): DocumentFormat[] =>
     config().enabledFormats?.length ? config().enabledFormats : ["markdown"];
 
-  const ego = (): EgoGraphResponse | null => data()?.ego ?? null;
+  const ego = (): EgoGraphResponse | null => effectiveData()?.ego ?? null;
   const aliases = (): string[] => (ego()?.focus?.metadata?.aliases as string[]) ?? [];
 
+  const applyClassicChrome = (d: any, slug: string) => {
+    setCurrentSlug(slug);
+    setEditBody(d.page.raw_content || "");
+    const fmts = enabledFormats();
+    const pageFmt = (d.page.content_model || fmts[0]) as DocumentFormat;
+    setEditFormat(fmts.includes(pageFmt) ? pageFmt : fmts[0]);
+    setToc(
+      (d.page.toc || []).map((h: any) => ({
+        id: h.id,
+        text: h.text,
+        level: Number(h.level || 2),
+      }))
+    );
+    setRightRailExtra(() => (
+      <div>
+        <h2 class="vector-rail-heading">Connected Articles</h2>
+        <Show
+          when={d.ego && Object.keys(d.ego.groupedByType || {}).length > 0}
+          fallback={<p style={{ color: "var(--color-subtle)", "font-size": "0.78rem", margin: "0" }}>No linked articles yet.</p>}
+        >
+          <For each={Object.entries(d.ego.groupedByType || {})}>
+            {([edgeType, items]) => (
+              <div style={{ "margin-bottom": "0.65rem" }}>
+                <div style={{ "font-size": "0.72rem", "font-weight": "700", color: "var(--color-subtle)", "margin-bottom": "0.2rem" }}>
+                  {friendlyRelation(edgeType)}
+                </div>
+                <ul class="vector-tools-list">
+                  <For each={items as EgoEdgeItem[]}>
+                    {(edge) => (
+                      <li>
+                        <a
+                          href={
+                            edge.neighbor.page_slug
+                              ? `/wiki/${encodeURIComponent(edge.neighbor.page_slug)}`
+                              : `/explore?focus=${encodeURIComponent(edge.neighbor.node_key)}`
+                          }
+                        >
+                          {edge.direction === "inbound" ? "← " : "→ "}
+                          {edge.neighbor.display_name}
+                        </a>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </div>
+            )}
+          </For>
+        </Show>
+      </div>
+    ));
+  };
+
   const loadArticle = async (slug: string) => {
-    setLoading(true);
+    const needsSkeleton = effectiveData()?.page?.slug !== slug;
+    if (needsSkeleton) setLoading(true);
     setError(null);
     setSaveMsg(null);
     setCurrentSlug(slug);
@@ -79,60 +140,14 @@ export default function ClassicArticlePage() {
       } else {
         const d = await res.json();
         setData(d);
-        setEditBody(d.page.raw_content || "");
-        const fmts = enabledFormats();
-        const pageFmt = (d.page.content_model || fmts[0]) as DocumentFormat;
-        setEditFormat(fmts.includes(pageFmt) ? pageFmt : fmts[0]);
-        setToc(
-          (d.page.toc || []).map((h: any) => ({
-            id: h.id,
-            text: h.text,
-            level: Number(h.level || 2),
-          }))
-        );
-        setRightRailExtra(() => (
-          <div>
-            <h2 class="vector-rail-heading">Connected Articles</h2>
-            <Show
-              when={d.ego && Object.keys(d.ego.groupedByType || {}).length > 0}
-              fallback={<p style={{ color: "var(--color-subtle)", "font-size": "0.78rem", margin: "0" }}>No linked articles yet.</p>}
-            >
-              <For each={Object.entries(d.ego.groupedByType || {})}>
-                {([edgeType, items]) => (
-                  <div style={{ "margin-bottom": "0.65rem" }}>
-                    <div style={{ "font-size": "0.72rem", "font-weight": "700", color: "var(--color-subtle)", "margin-bottom": "0.2rem" }}>
-                      {friendlyRelation(edgeType)}
-                    </div>
-                    <ul class="vector-tools-list">
-                      <For each={items as EgoEdgeItem[]}>
-                        {(edge) => (
-                          <li>
-                            <a
-                              href={
-                                edge.neighbor.page_slug
-                                  ? `/wiki/${encodeURIComponent(edge.neighbor.page_slug)}`
-                                  : `/explore?focus=${encodeURIComponent(edge.neighbor.node_key)}`
-                              }
-                            >
-                              {edge.direction === "inbound" ? "← " : "→ "}
-                              {edge.neighbor.display_name}
-                            </a>
-                          </li>
-                        )}
-                      </For>
-                    </ul>
-                  </div>
-                )}
-              </For>
-            </Show>
-          </div>
-        ));
+        applyClassicChrome(d, slug);
       }
 
       const hRes = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}/history`);
       if (hRes.ok) {
         const hd = await hRes.json();
         setHistory(hd.revisions || []);
+        setHistorySlug(slug);
       }
     } finally {
       setLoading(false);
@@ -143,6 +158,15 @@ export default function ClassicArticlePage() {
     () => params.slug || "Distributed_Consensus",
     (slug) => {
       if (typeof window === "undefined") return;
+      const existing = effectiveData();
+      if (existing?.page?.slug === slug) {
+        setError(null);
+        setSaveMsg(null);
+        const wantsEdit = new URLSearchParams(window.location.search).get("edit") === "1";
+        setMode(wantsEdit ? "edit" : "read");
+        applyClassicChrome(existing, slug);
+        return;
+      }
       void loadArticle(slug);
     }
   );
@@ -176,7 +200,7 @@ export default function ClassicArticlePage() {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        title: data()?.page?.title || slug.replace(/_/g, " "),
+        title: effectiveData()?.page?.title || slug.replace(/_/g, " "),
         content: editBody(),
         contentModel: chosenFormat,
         summary: editSummary() || "Classic Vector edit",
@@ -198,7 +222,7 @@ export default function ClassicArticlePage() {
       openAuthModal("login");
       return;
     }
-    const d = data();
+    const d = effectiveData();
     const res = await fetch("/api/v1/provenance/claims", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -232,7 +256,7 @@ export default function ClassicArticlePage() {
 
   return (
     <article class="mw-body">
-      <Show when={data()?.page}>
+      <Show when={effectiveData()?.page}>
         {(p) => (
           <>
             <Title>{p().title} — {config().siteName}</Title>
@@ -281,7 +305,7 @@ export default function ClassicArticlePage() {
 
       <Show when={!error()}>
         {(() => {
-          const p = () => data()?.page;
+          const p = () => effectiveData()?.page;
           const isReady = () => Boolean(p()) && !loading();
           return (
           <>
@@ -313,7 +337,7 @@ export default function ClassicArticlePage() {
                   <button type="button" onClick={() => setMode("edit")}>{user() ? "Edit source" : "View source"}</button>
                 </li>
                 <li class={mode() === "history" ? "selected" : ""}>
-                  <button type="button" onClick={() => setMode("history")}>View history ({history().length})</button>
+                  <button type="button" onClick={() => setMode("history")}>View history ({effectiveHistory().length})</button>
                 </li>
                 <Show when={ego()?.focus}>
                   {(f) => (
@@ -347,13 +371,13 @@ export default function ClassicArticlePage() {
               <div class="mw-parser-output" innerHTML={p()!.rendered_html || ""} />
 
               <div class="mw-parser-output">
-                <h2 id="version-notes">Version Notes ({(data()?.claims || []).length})</h2>
+                <h2 id="version-notes">Version Notes ({(effectiveData()?.claims || []).length})</h2>
                 <Show
-                  when={(data()?.claims || []).length > 0}
+                  when={(effectiveData()?.claims || []).length > 0}
                   fallback={<p style={{ color: "var(--color-subtle)", "font-size": "0.88em" }}>No version notes recorded for this article yet.</p>}
                 >
                   <div class="space-y-2.5">
-                    <For each={data()?.claims || []}>
+                    <For each={effectiveData()?.claims || []}>
                       {(c: any) => (
                         <div class="mw-card">
                           <div style={{ display: "flex", "justify-content": "space-between", "flex-wrap": "wrap", gap: "0.4rem", "margin-bottom": "0.35rem" }}>
@@ -431,12 +455,12 @@ export default function ClassicArticlePage() {
               <div class="mw-hybrid-refs">
                 <div>
                   <strong>Article info:</strong>{" "}
-                  Rev #{history()[0]?.id ?? 0}
-                  <Show when={history()[0]?.created_at}>
-                    <span> &middot; Updated {String(history()[0].created_at).slice(0, 16).replace("T", " ")} UTC</span>
+                  Rev #{effectiveHistory()[0]?.id ?? 0}
+                  <Show when={effectiveHistory()[0]?.created_at}>
+                    <span> &middot; Updated {String(effectiveHistory()[0].created_at).slice(0, 16).replace("T", " ")} UTC</span>
                   </Show>
-                  <Show when={history()[0]?.author_name}>
-                    <span> by <strong>{history()[0].author_name}</strong></span>
+                  <Show when={effectiveHistory()[0]?.author_name}>
+                    <span> by <strong>{effectiveHistory()[0].author_name}</strong></span>
                   </Show>
                 </div>
                 <Show when={ego()?.focus}>
@@ -514,11 +538,11 @@ export default function ClassicArticlePage() {
             {/* HISTORY MODE */}
             <Show when={mode() === "history"}>
               <Show
-                when={history().length > 0}
+                when={effectiveHistory().length > 0}
                 fallback={<p style={{ color: "var(--color-subtle)", "margin-top": "0.75rem" }}>No revisions recorded yet.</p>}
               >
                 <ul class="mw-history-list">
-                  <For each={history()}>
+                  <For each={effectiveHistory()}>
                     {(r: any) => (
                       <li>
                         <span class="hybrid-badge hybrid-badge-neutral">#{r.id}</span>

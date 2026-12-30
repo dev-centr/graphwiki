@@ -62,8 +62,9 @@ export default function HomePage(props: { initialOverview?: any }) {
   const navigate = useNavigate();
   const { config } = useSiteConfig();
   const [query, setQuery] = createSignal("");
-  const [overview, setOverview] = createSignal<any>(props.initialOverview ?? null);
+  const [overview, setOverview] = createSignal<any>(null);
   const [aotdWiped, setAotdWiped] = createSignal(false);
+  const effectiveOverview = () => overview() ?? props.initialOverview ?? null;
 
   const scheduleReveal = () => {
     if (typeof window === "undefined") {
@@ -88,7 +89,7 @@ export default function HomePage(props: { initialOverview?: any }) {
   };
 
   onSettled(() => {
-    if (props.initialOverview?.articleOfTheDay) {
+    if (effectiveOverview()?.articleOfTheDay) {
       scheduleReveal();
     } else {
       void loadOverview();
@@ -110,8 +111,8 @@ export default function HomePage(props: { initialOverview?: any }) {
     navigate("/explore");
   };
 
-  const featuredList = () => (overview()?.featured ?? []) as any[];
-  const articleOfTheDay = () => overview()?.articleOfTheDay ?? featuredList()[0] ?? null;
+  const featuredList = () => (effectiveOverview()?.featured ?? []) as any[];
+  const articleOfTheDay = () => effectiveOverview()?.articleOfTheDay ?? featuredList()[0] ?? null;
   const otherEntries = () => {
     const aotdSlug = articleOfTheDay()?.slug;
     return featuredList()
@@ -119,7 +120,7 @@ export default function HomePage(props: { initialOverview?: any }) {
       .slice(0, 4);
   };
   const topicChips = () => featuredList().slice(0, 5);
-  const loaded = () => Boolean(overview());
+  const loaded = () => Boolean(effectiveOverview());
 
   return (
     <div>
@@ -177,7 +178,7 @@ export default function HomePage(props: { initialOverview?: any }) {
                   <div class="eyebrow">Topics</div>
                   <div class="mt-1 flex h-8 items-center text-2xl font-bold leading-none text-[var(--ink-primary)]">
                     <Show when={loaded()} fallback={<Skeleton class="h-7 w-12" />}>
-                      <RollingNumber value={overview()?.stats?.nodes ?? 0} />
+                      <RollingNumber value={effectiveOverview()?.stats?.nodes ?? 0} />
                     </Show>
                   </div>
                 </Card>
@@ -185,7 +186,7 @@ export default function HomePage(props: { initialOverview?: any }) {
                   <div class="eyebrow">Connections</div>
                   <div class="mt-1 flex h-8 items-center text-2xl font-bold leading-none text-[var(--accent-primary)]">
                     <Show when={loaded()} fallback={<Skeleton class="h-7 w-12" />}>
-                      <RollingNumber value={overview()?.stats?.edges ?? 0} />
+                      <RollingNumber value={effectiveOverview()?.stats?.edges ?? 0} />
                     </Show>
                   </div>
                 </Card>
@@ -193,7 +194,7 @@ export default function HomePage(props: { initialOverview?: any }) {
                   <div class="eyebrow">Version Notes</div>
                   <div class="mt-1 flex h-8 items-center text-2xl font-bold leading-none text-[var(--accent-verified)]">
                     <Show when={loaded()} fallback={<Skeleton class="h-7 w-10" />}>
-                      <RollingNumber value={overview()?.stats?.claims ?? 0} />
+                      <RollingNumber value={effectiveOverview()?.stats?.claims ?? 0} />
                     </Show>
                   </div>
                 </Card>
@@ -201,7 +202,7 @@ export default function HomePage(props: { initialOverview?: any }) {
                   <div class="eyebrow">Connected Wikis</div>
                   <div class="mt-1 flex h-8 items-center text-2xl font-bold leading-none text-[var(--accent-advisory)]">
                     <Show when={loaded()} fallback={<Skeleton class="h-7 w-10" />}>
-                      <RollingNumber value={overview()?.stats?.peers ?? 0} />
+                      <RollingNumber value={effectiveOverview()?.stats?.peers ?? 0} />
                     </Show>
                   </div>
                 </Card>

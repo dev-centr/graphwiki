@@ -23,14 +23,18 @@ import {
 
 export { useAuth };
 
-function AppShellInner(props: { children?: JSX.Element }) {
+function AppShellInner(props: {
+  initialRelatedWikis?: Array<{ slug: string; display_name: string; base_url: string; prefix: string }>;
+  children?: JSX.Element;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
   const { config, demoMode, isDemoAdmin, demoHandle, hasDemoOverlay, refreshConfig, setPreviewUi, applyLocalConfigState } = useSiteConfig();
   const { user, hasUsers, unreadCount, openAuthModal, exitDemoAdmin, logout } = useAuth();
 
   const [dark, setDark] = createSignal(false);
-  const [relatedWikis, setRelatedWikis] = createSignal<Array<{ slug: string; display_name: string; base_url: string; prefix: string }>>([]);
+  const [relatedWikis, setRelatedWikis] = createSignal<Array<{ slug: string; display_name: string; base_url: string; prefix: string }> | null>(null);
+  const effectiveRelatedWikis = () => relatedWikis() ?? props.initialRelatedWikis ?? [];
 
   const [searchOpen, setSearchOpen] = createSignal(false);
   const [searchQuery, setSearchQuery] = createSignal("");
@@ -160,7 +164,9 @@ function AppShellInner(props: { children?: JSX.Element }) {
           if (!disposed) recomputeNav();
         });
       }
-      void loadRelatedWikis();
+      if (props.initialRelatedWikis === undefined) {
+        void loadRelatedWikis();
+      }
       return () => {
         disposed = true;
         window.removeEventListener("keydown", onKey);
@@ -480,11 +486,11 @@ function AppShellInner(props: { children?: JSX.Element }) {
                 <a href="/sitemap.xml" class="text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">sitemap.xml</a>
               </div>
             </div>
-            <Show when={relatedWikis().length > 0}>
+            <Show when={effectiveRelatedWikis().length > 0}>
               <div class="space-y-1">
                 <div class="eyebrow">Related Wikis</div>
                 <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--ink-secondary)]">
-                  <For each={relatedWikis()}>
+                  <For each={effectiveRelatedWikis()}>
                     {(w) => (
                       <a href={w.base_url} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent-primary)]">
                         {w.display_name}
@@ -548,16 +554,17 @@ function AppShellInner(props: { children?: JSX.Element }) {
 
 export function AppShell(props: {
   initialConfig?: Partial<WikiSiteConfig>;
+  initialRelatedWikis?: Array<{ slug: string; display_name: string; base_url: string; prefix: string }>;
   useOuterProviders?: boolean;
   children?: JSX.Element;
 }) {
   if (props.useOuterProviders) {
-    return <AppShellInner>{props.children}</AppShellInner>;
+    return <AppShellInner initialRelatedWikis={props.initialRelatedWikis}>{props.children}</AppShellInner>;
   }
   return (
     <SiteConfigProvider initialConfig={props.initialConfig}>
       <AuthProvider>
-        <AppShellInner>{props.children}</AppShellInner>
+        <AppShellInner initialRelatedWikis={props.initialRelatedWikis}>{props.children}</AppShellInner>
       </AuthProvider>
     </SiteConfigProvider>
   );

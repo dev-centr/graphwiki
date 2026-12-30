@@ -8,7 +8,7 @@ import { Input } from "../components/ui/input.tsx";
 import { GlobeIcon, ShieldCheckIcon } from "../components/ui/icons.tsx";
 import { useSiteConfig } from "../lib/site-config-context.tsx";
 
-export default function FederationPage() {
+export default function FederationPage(props: { initialData?: any }) {
   const { user } = useAuth();
   const { config, isDemoAdmin } = useSiteConfig();
   const [data, setData] = createSignal<any>(null);
@@ -17,6 +17,7 @@ export default function FederationPage() {
   const [resolveResult, setResolveResult] = createSignal<any>(null);
 
   const canManage = () => user()?.role === "admin" || isDemoAdmin();
+  const effectiveData = () => data() ?? props.initialData ?? null;
 
   const loadDirectory = async () => {
     const res = await fetch("/api/v1/federation/peers");
@@ -24,7 +25,9 @@ export default function FederationPage() {
   };
 
   onSettled(() => {
-    void loadDirectory();
+    if (!effectiveData()) {
+      void loadDirectory();
+    }
   });
 
   const runResolve = async (e: Event) => {
@@ -35,9 +38,9 @@ export default function FederationPage() {
     setResolveResult(await res.json());
   };
 
-  const loaded = () => data() !== null;
-  const peers = () => data()?.peers || [];
-  const subscriptions = () => data()?.subscriptions || [];
+  const loaded = () => effectiveData() !== null;
+  const peers = () => effectiveData()?.peers || [];
+  const subscriptions = () => effectiveData()?.subscriptions || [];
 
   return (
     <div class="mswiki-container py-10 space-y-8">

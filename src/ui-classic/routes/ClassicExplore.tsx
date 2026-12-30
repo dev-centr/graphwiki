@@ -28,7 +28,7 @@ const RELATION_LABELS: Record<string, string> = {
 
 const friendlyRelation = (raw: string) => RELATION_LABELS[raw] || raw.replace(/_/g, " ");
 
-export default function ClassicExplorePage() {
+export default function ClassicExplorePage(props: { initialExplore?: any }) {
   const { config } = useSiteConfig();
   const { setToc, setCurrentSlug, setRightRailExtra } = useClassicPage();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -38,6 +38,15 @@ export default function ClassicExplorePage() {
   const [allNodes, setAllNodes] = createSignal<GraphNodeView[]>([]);
   const [ego, setEgo] = createSignal<EgoGraphResponse | null>(null);
   const [loadingEgo, setLoadingEgo] = createSignal(false);
+
+  const effectiveSliceTree = (): SliceTreeResponse | null =>
+    sliceTree() ??
+    (sliceSlug() === (props.initialExplore?.sliceSlug || "abstraction")
+      ? (props.initialExplore?.sliceTree ?? null)
+      : null);
+  const effectiveNodes = (): GraphNodeView[] =>
+    allNodes().length > 0 ? allNodes() : ((props.initialExplore?.nodes ?? []) as GraphNodeView[]);
+  const effectiveEgo = (): EgoGraphResponse | null => ego() ?? props.initialExplore?.ego ?? null;
 
   const loadSlice = async (slug: string) => {
     setSliceSlug(slug);
@@ -64,6 +73,14 @@ export default function ClassicExplorePage() {
       { id: "starting-articles", text: "Starting Articles", level: 2 },
     ]);
 
+    if (props.initialExplore?.sliceTree && props.initialExplore?.nodes) {
+      const requestedFocus = typeof searchParams.focus === "string" ? searchParams.focus : "";
+      if (requestedFocus && requestedFocus !== props.initialExplore?.focusKey) {
+        void focusNode(requestedFocus);
+      }
+      return;
+    }
+
     void (async () => {
       await loadSlice("abstraction");
       let nodes: GraphNodeView[] = [];
@@ -89,7 +106,7 @@ export default function ClassicExplorePage() {
     <ul style={{ "list-style": "none", margin: depth === 0 ? "0" : "0.25rem 0 0.25rem 0.9rem", padding: depth === 0 ? "0" : "0 0 0 0.65rem", "border-left": depth === 0 ? "0" : "1px solid var(--border-color-muted)" }}>
       <For each={nodes}>
         {(item) => {
-          const isFocused = () => ego()?.focus?.node_key === item.node.node_key;
+          const isFocused = () => effectiveEgo()?.focus?.node_key === item.node.node_key;
           return (
             <li style={{ margin: "0.18rem 0" }}>
               <button
@@ -156,7 +173,7 @@ export default function ClassicExplorePage() {
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 items-start w-full">
         <div class="mw-card lg:col-span-5 min-w-0 min-h-[22rem] w-full overflow-hidden">
           <Show
-            when={sliceTree()}
+            when={effectiveSliceTree()}
             fallback={
               <div class="space-y-2">
                 <Skeleton class="h-4 w-4/5" />
@@ -180,7 +197,7 @@ export default function ClassicExplorePage() {
 
         <div class="mw-card lg:col-span-7 min-w-0 min-h-[22rem] w-full overflow-hidden">
           <Show
-            when={ego()}
+            when={effectiveEgo()}
             fallback={
               <div class="space-y-3">
                 <Skeleton class="h-5 w-32 rounded-full" />
@@ -285,10 +302,10 @@ export default function ClassicExplorePage() {
         </div>
         <div class="flex min-h-[2rem] flex-wrap gap-2">
           <Show
-            when={allNodes().length > 0}
+            when={effectiveNodes().length > 0}
             fallback={<For each={[0, 1, 2, 3, 4]}>{() => <Skeleton class="h-8 w-28" />}</For>}
           >
-            <For each={allNodes().filter((n) => n.entry_point_tier === 1)}>
+            <For each={effectiveNodes().filter((n) => n.entry_point_tier === 1)}>
               {(n) => (
                 <button type="button" class="hybrid-btn" onClick={() => void focusNode(n.node_key)}>
                   {n.display_name}

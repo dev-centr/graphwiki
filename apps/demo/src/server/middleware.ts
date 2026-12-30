@@ -1,8 +1,8 @@
 import type { StartMiddleware } from "@solidjs/vite-plugin";
-import { createGraphWikiApi, openGraphWikiDb, seedDemoDatabase } from "@dev-centr/graphwiki";
+import { createGraphWikiApi } from "@dev-centr/graphwiki";
+import { getDemoDb } from "./db.ts";
 
-const db = openGraphWikiDb();
-seedDemoDatabase(db);
+const db = getDemoDb();
 
 const handleApi = createGraphWikiApi({
   db,

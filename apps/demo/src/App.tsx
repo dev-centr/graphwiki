@@ -1,6 +1,6 @@
 import { Head } from "@solidjs/meta";
-import { createRouter, defineRoutes } from "@solidjs/router";
-import { Loading, Show } from "solid-js";
+import { createRouter, defineRoutes, useParams, useSearchParams } from "@solidjs/router";
+import { createMemo, Loading, Show } from "solid-js";
 import {
   AboutPage,
   AdminPage,
@@ -22,6 +22,13 @@ import {
   ClassicHomePage,
   ClassicShell,
 } from "@dev-centr/graphwiki/ui-classic";
+import {
+  loadArticleServer,
+  loadExploreServer,
+  loadFederationServer,
+  loadOverviewServer,
+  loadShellServer,
+} from "./server/loaders.ts";
 import "@dev-centr/graphwiki/styles.css";
 import "@dev-centr/graphwiki/ui-classic/styles.css";
 
@@ -45,9 +52,10 @@ function useIsClassic() {
 
 function HomeSwitch() {
   const isClassic = useIsClassic();
+  const ssrOverview = createMemo(() => loadOverviewServer());
   return (
-    <Show when={isClassic()} fallback={<HomePage />}>
-      <ClassicHomePage />
+    <Show when={isClassic()} fallback={<HomePage initialOverview={ssrOverview()} />}>
+      <ClassicHomePage initialOverview={ssrOverview()} />
     </Show>
   );
 }
@@ -63,38 +71,46 @@ function AboutSwitch() {
 
 function ArticleSwitch() {
   const isClassic = useIsClassic();
+  const params = useParams();
+  const ssrArticle = createMemo(() => loadArticleServer(params.slug || "Distributed_Consensus"));
   return (
-    <Show when={isClassic()} fallback={<ArticlePage />}>
-      <ClassicArticlePage />
+    <Show when={isClassic()} fallback={<ArticlePage initialData={ssrArticle()} />}>
+      <ClassicArticlePage initialData={ssrArticle()} />
     </Show>
   );
 }
 
 function ExploreSwitch() {
   const isClassic = useIsClassic();
+  const [searchParams] = useSearchParams();
+  const ssrExplore = createMemo(() =>
+    loadExploreServer(typeof searchParams.focus === "string" ? searchParams.focus : undefined)
+  );
   return (
-    <Show when={isClassic()} fallback={<ExplorePage />}>
-      <ClassicExplorePage />
+    <Show when={isClassic()} fallback={<ExplorePage initialExplore={ssrExplore()} />}>
+      <ClassicExplorePage initialExplore={ssrExplore()} />
     </Show>
   );
 }
 
 function FederationSwitch() {
   const isClassic = useIsClassic();
+  const ssrFed = createMemo(() => loadFederationServer());
   return (
-    <Show when={isClassic()} fallback={<FederationPage />}>
-      <ClassicFederationPage />
+    <Show when={isClassic()} fallback={<FederationPage initialData={ssrFed()} />}>
+      <ClassicFederationPage initialData={ssrFed()} />
     </Show>
   );
 }
 
 function ShellSwitch(props: { children: any }) {
   const isClassic = useIsClassic();
+  const ssrShell = createMemo(() => loadShellServer());
   return (
     <Show
       when={isClassic()}
       fallback={
-        <AppShell useOuterProviders>
+        <AppShell useOuterProviders initialRelatedWikis={ssrShell()?.relatedWikis}>
         <Loading
           fallback={
             <div class="mswiki-container py-10 space-y-6">

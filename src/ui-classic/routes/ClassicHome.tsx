@@ -56,8 +56,9 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
   const { setToc, setCurrentSlug, setRightRailExtra } = useClassicPage();
 
   const [query, setQuery] = createSignal("");
-  const [overview, setOverview] = createSignal<any>(props.initialOverview ?? null);
+  const [overview, setOverview] = createSignal<any>(null);
   const [aotdWiped, setAotdWiped] = createSignal(false);
+  const effectiveOverview = () => overview() ?? props.initialOverview ?? null;
 
   const scheduleReveal = () => {
     if (typeof window === "undefined") {
@@ -82,7 +83,7 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
       { id: "connected-wikis", text: "Connected Wikis", level: 2 },
     ]);
 
-    if (props.initialOverview?.articleOfTheDay) {
+    if (effectiveOverview()?.articleOfTheDay) {
       scheduleReveal();
     } else {
       void (async () => {
@@ -115,9 +116,9 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
     navigate("/explore");
   };
 
-  const loaded = () => Boolean(overview());
-  const featuredList = () => (overview()?.featured ?? []) as any[];
-  const articleOfTheDay = () => overview()?.articleOfTheDay ?? featuredList()[0] ?? null;
+  const loaded = () => Boolean(effectiveOverview());
+  const featuredList = () => (effectiveOverview()?.featured ?? []) as any[];
+  const articleOfTheDay = () => effectiveOverview()?.articleOfTheDay ?? featuredList()[0] ?? null;
   const otherEntries = () => {
     const aotdSlug = articleOfTheDay()?.slug;
     return featuredList()
@@ -163,7 +164,7 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
               <th>Topics</th>
               <td>
                 <Show when={loaded()} fallback={<Skeleton class="h-4 w-10" />}>
-                  {overview()?.stats?.nodes ?? 0}
+                  {effectiveOverview()?.stats?.nodes ?? 0}
                 </Show>
               </td>
             </tr>
@@ -171,7 +172,7 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
               <th>Connections</th>
               <td>
                 <Show when={loaded()} fallback={<Skeleton class="h-4 w-10" />}>
-                  {overview()?.stats?.edges ?? 0}
+                  {effectiveOverview()?.stats?.edges ?? 0}
                 </Show>
               </td>
             </tr>
@@ -179,7 +180,7 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
               <th>Version notes</th>
               <td>
                 <Show when={loaded()} fallback={<Skeleton class="h-4 w-10" />}>
-                  {overview()?.stats?.claims ?? 0}
+                  {effectiveOverview()?.stats?.claims ?? 0}
                 </Show>
               </td>
             </tr>
@@ -187,7 +188,7 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
               <th>Connected wikis</th>
               <td>
                 <Show when={loaded()} fallback={<Skeleton class="h-4 w-8" />}>
-                  {overview()?.stats?.peers ?? 0}
+                  {effectiveOverview()?.stats?.peers ?? 0}
                 </Show>
               </td>
             </tr>

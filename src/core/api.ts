@@ -332,7 +332,9 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
            ORDER BY pc.id DESC LIMIT 6`
         )
         .all();
-      return json({ stats, articleOfTheDay, featured, recentClaims, slices: graph.listSlices() });
+      return json({ stats, articleOfTheDay, featured, recentClaims, slices: graph.listSlices() }, 200, {
+        "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+      });
     }
 
     // --- Search ---
@@ -504,7 +506,9 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
 
     // --- Graph ---
     if (path === "/api/v1/graph/slices" && method === "GET") {
-      return json({ slices: graph.listSlices() });
+      return json({ slices: graph.listSlices() }, 200, {
+        "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+      });
     }
     const sliceMatch = path.match(/^\/api\/v1\/graph\/slice\/([^/]+)$/);
     if (sliceMatch && method === "GET") {
@@ -519,7 +523,9 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
       return json(result);
     }
     if (path === "/api/v1/graph/nodes" && method === "GET") {
-      return json({ nodes: graph.listNodes() });
+      return json({ nodes: graph.listNodes() }, 200, {
+        "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+      });
     }
 
     // --- Provenance ---
@@ -593,7 +599,9 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
     }
     if (path === "/api/v1/federation/subscriptions" && method === "GET") {
       const footerOnly = url.searchParams.get("footer") === "1";
-      return json({ subscriptions: fed.listSubscriptions(footerOnly) });
+      return json({ subscriptions: fed.listSubscriptions(footerOnly) }, 200, {
+        "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+      });
     }
     if (path === "/api/v1/federation/subscriptions" && method === "POST") {
       if (auth.role !== "admin") return json({ error: "Admin sign-in required." }, 403);

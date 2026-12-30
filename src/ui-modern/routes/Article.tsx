@@ -33,21 +33,28 @@ const RELATION_LABELS: Record<string, string> = {
 
 const friendlyRelation = (raw: string) => RELATION_LABELS[raw] || raw.replace(/_/g, " ");
 
-export default function ArticlePage() {
+export default function ArticlePage(props: { initialData?: any }) {
   const params = useParams();
   const { user, openAuthModal } = useAuth();
   const { config } = useSiteConfig();
 
+  const currentSlug = () => params.slug || "Distributed_Consensus";
   const [loading, setLoading] = createSignal(false);
   const [data, setData] = createSignal<any>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [activeSlice, setActiveSlice] = createSignal("abstraction");
   const [sliceTree, setSliceTree] = createSignal<SliceTreeResponse | null>(null);
   const [history, setHistory] = createSignal<any[]>([]);
+  const [historySlug, setHistorySlug] = createSignal<string | null>(null);
   const [activeTab, setActiveTab] = createSignal(0);
 
-  const effectiveData = () => data();
-  const effectiveHistory = () => history();
+  const effectiveData = () =>
+    (data()?.page?.slug === currentSlug() ? data() : null) ??
+    (props.initialData?.page?.slug === currentSlug() ? props.initialData : null);
+  const effectiveHistory = () =>
+    historySlug() === currentSlug() && history().length > 0 ? history() : (effectiveData()?.revisions ?? []);
+  const effectiveSliceTree = () =>
+    sliceTree() ?? (activeSlice() === "abstraction" ? (effectiveData()?.initialSlice ?? null) : null);
   const enabledFormats = (): DocumentFormat[] =>
     config().enabledFormats?.length ? config().enabledFormats : ["markdown"];
 
@@ -64,8 +71,16 @@ export default function ArticlePage() {
   const [claimSnippet, setClaimSnippet] = createSignal("");
   const [claimMsg, setClaimMsg] = createSignal<string | null>(null);
 
+  const syncFormFromData = (d: any) => {
+    setEditBody(d.page.raw_content || "");
+    const fmts = enabledFormats();
+    const pageFmt = (d.page.content_model || fmts[0]) as DocumentFormat;
+    setEditFormat(fmts.includes(pageFmt) ? pageFmt : fmts[0]);
+  };
+
   const loadArticle = async (slug: string) => {
-    setLoading(true);
+    const needsSkeleton = effectiveData()?.page?.slug !== slug;
+    if (needsSkeleton) setLoading(true);
     setError(null);
     setActiveTab(0);
     setSaveMsg(null);
@@ -77,15 +92,13 @@ export default function ArticlePage() {
       } else {
         const d = await res.json();
         setData(d);
-        setEditBody(d.page.raw_content || "");
-        const fmts = enabledFormats();
-        const pageFmt = (d.page.content_model || fmts[0]) as DocumentFormat;
-        setEditFormat(fmts.includes(pageFmt) ? pageFmt : fmts[0]);
+        syncFormFromData(d);
       }
       const hRes = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}/history`);
       if (hRes.ok) {
         const hd = await hRes.json();
         setHistory(hd.revisions || []);
+        setHistorySlug(slug);
       }
     } finally {
       setLoading(false);
@@ -102,6 +115,14 @@ export default function ArticlePage() {
     () => params.slug || "Distributed_Consensus",
     (slug) => {
       if (typeof window === "undefined") return;
+      const existing = effectiveData();
+      if (existing?.page?.slug === slug) {
+        setError(null);
+        setActiveTab(0);
+        setSaveMsg(null);
+        syncFormFromData(existing);
+        return;
+      }
       void loadArticle(slug);
     }
   );
@@ -110,6 +131,7 @@ export default function ArticlePage() {
     () => activeSlice(),
     (slug) => {
       if (typeof window === "undefined") return;
+      if (slug === "abstraction" && effectiveSliceTree()) return;
       void loadSlice(slug);
     }
   );
@@ -127,7 +149,7 @@ export default function ArticlePage() {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        title: data()?.page?.title || slug.replace(/_/g, " "),
+        title: effectiveData()?.page?.title || slug.replace(/_/g, " "),
         content: editBody(),
         contentModel: chosenFormat,
         summary: editSummary() || "Web edit",
@@ -149,7 +171,7 @@ export default function ArticlePage() {
       openAuthModal("login");
       return;
     }
-    const d = data();
+    const d = effectiveData();
     const res = await fetch("/api/v1/provenance/claims", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -253,7 +275,7 @@ export default function ArticlePage() {
                 </Select>
                 <div class="min-h-[14rem] max-h-64 overflow-y-auto pr-1 text-xs space-y-1.5 mswiki-scroll-clean">
                   <Show
-                    when={sliceTree()}
+                    when={effectiveSliceTree()}
                     fallback={
                       <div class="space-y-2 py-1">
                         <Skeleton class="h-4 w-4/5" />
@@ -264,7 +286,7 @@ export default function ArticlePage() {
                       </div>
                     }
                   >
-                    <For each={sliceTree()?.roots ?? []}>
+                    <For each={effectiveSliceTree()?.roots ?? []}>
                     {(root) => (
                       <div class="space-y-1">
                         <a

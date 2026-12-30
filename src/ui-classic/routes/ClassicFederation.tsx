@@ -5,7 +5,7 @@ import { useAuth } from "../../ui-shared/auth-context.tsx";
 import { useSiteConfig } from "../../ui-modern/lib/site-config-context.tsx";
 import { useClassicPage } from "../lib/classic-page-context.tsx";
 
-export default function ClassicFederationPage() {
+export default function ClassicFederationPage(props: { initialData?: any }) {
   const { user } = useAuth();
   const { config, isDemoAdmin } = useSiteConfig();
   const { setToc, setCurrentSlug, setRightRailExtra } = useClassicPage();
@@ -16,6 +16,7 @@ export default function ClassicFederationPage() {
   const [resolveResult, setResolveResult] = createSignal<any>(null);
 
   const canManage = () => user()?.role === "admin" || isDemoAdmin();
+  const effectiveData = () => data() ?? props.initialData ?? null;
 
   onSettled(() => {
     setCurrentSlug(undefined);
@@ -25,10 +26,12 @@ export default function ClassicFederationPage() {
       { id: "community", text: "Related Community Wikis", level: 2 },
       { id: "lookup", text: "Cross-Wiki Link Lookup", level: 2 },
     ]);
-    void (async () => {
-      const res = await fetch("/api/v1/federation/peers");
-      if (res.ok) setData(await res.json());
-    })();
+    if (!effectiveData()) {
+      void (async () => {
+        const res = await fetch("/api/v1/federation/peers");
+        if (res.ok) setData(await res.json());
+      })();
+    }
   });
 
   onCleanup(() => {
@@ -43,9 +46,9 @@ export default function ClassicFederationPage() {
     setResolveResult(await res.json());
   };
 
-  const loaded = () => data() !== null;
-  const peers = () => data()?.peers || [];
-  const subscriptions = () => data()?.subscriptions || [];
+  const loaded = () => effectiveData() !== null;
+  const peers = () => effectiveData()?.peers || [];
+  const subscriptions = () => effectiveData()?.subscriptions || [];
 
   return (
     <article class="mw-body">
