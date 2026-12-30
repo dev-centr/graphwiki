@@ -332,7 +332,7 @@ export default function App(props: { demoUrl: string }) {
                   <GlobeIcon class="h-3.5 w-3.5 text-[var(--accent-verified)]" />
                   Wiki Federation Protocol
                 </div>
-                <h2 class="text-2xl font-bold tracking-tight">Cross-link across independent wikis</h2>
+                <h2 class="text-2xl font-bold tracking-tight">Wikilink across independent wikis</h2>
                 <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
                   Permissionless UUID-map subscriptions, ETag/304 delta sync, Atom/RSS &amp; HMAC WebSub webhooks, and
                   approval-gated mutual partnerships — keeping links intact even when remote articles are renamed.
