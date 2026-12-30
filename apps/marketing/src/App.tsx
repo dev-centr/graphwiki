@@ -15,9 +15,10 @@ import {
   TerminalIcon,
 } from "@dev-centr/graphwiki/ui-modern";
 import { BackupProviderIcons } from "./components/BackupProviderIcons";
+import { DatabaseProviderIcons } from "./components/DatabaseProviderIcons";
 import { ThemeCompareSlider } from "./components/ThemeCompareSlider";
 
-type MarketingTab = "overview" | "demos" | "extensions" | "backups" | "pipeline" | "architecture" | "federation";
+type MarketingTab = "overview" | "demos" | "extensions" | "databases" | "backups" | "pipeline" | "architecture" | "federation";
 
 interface FeatureCardItem {
   eyebrow: string;
@@ -26,7 +27,7 @@ interface FeatureCardItem {
   icon: typeof LayersIcon;
   actionLabel?: string;
   actionTab?: MarketingTab;
-  showBackupIcons?: boolean;
+  iconStrip?: "database" | "backup";
 }
 
 const FEATURES: FeatureCardItem[] = [
@@ -37,16 +38,19 @@ const FEATURES: FeatureCardItem[] = [
     icon: LayersIcon,
   },
   {
-    eyebrow: "Multi-Database",
-    title: "Cloudflare D1, Turso, or SQLite",
-    body: "One async DbAdapter ships out of the box for Workers + D1, libSQL/Turso, and local Node 24 node:sqlite.",
-    icon: TerminalIcon,
-  },
-  {
     eyebrow: "Federation v1.1",
     title: "Durable cross-wiki links",
     body: "Link to 3rd-party GraphWiki sites without your links going stale when their articles get renamed or moved — powered by permissionless UUID maps, live feeds, and optional partner handshakes.",
     icon: GlobeIcon,
+  },
+  {
+    eyebrow: "Multi-Database",
+    title: "Cloudflare D1, Turso, or SQLite",
+    body: "One async DbAdapter ships out of the box for Workers + D1, libSQL/Turso, and local Node 24 node:sqlite.",
+    icon: TerminalIcon,
+    actionLabel: "See supported databases →",
+    actionTab: "databases",
+    iconStrip: "database",
   },
   {
     eyebrow: "Backup with anything",
@@ -55,9 +59,75 @@ const FEATURES: FeatureCardItem[] = [
     icon: ShieldCheckIcon,
     actionLabel: "See supported backup providers →",
     actionTab: "backups",
-    showBackupIcons: true,
+    iconStrip: "backup",
   },
 ];
+
+const DATABASE_PROVIDERS = [
+  {
+    name: "Cloudflare D1",
+    badge: "Cloudflare Workers",
+    factory: "createD1Adapter(env.DB)",
+    summary:
+      "Native Workers D1 binding for zero-cold-start edge reads, automatic prepared statement binding, and atomic batch() writes.",
+    config: "env.DB (D1Database binding)",
+  },
+  {
+    name: "Turso / libSQL",
+    badge: "Distributed SQLite",
+    factory: "createLibSqlAdapter(client)",
+    summary:
+      "Works with @libsql/client across Netlify, Vercel, Node/Bun hosts, and embedded local replicas with write-batch transactions.",
+    config: "TURSO_DATABASE_URL · TURSO_AUTH_TOKEN",
+  },
+  {
+    name: "Node 24 node:sqlite",
+    badge: "Local · Zero Deps",
+    factory: "createNodeSqliteAdapter(db)",
+    summary:
+      "Built-in DatabaseSync driver with zero native compilation — ideal for local development, single-box VPS deployments, and fast in-memory tests.",
+    config: "Built into Node >= 24",
+  },
+];
+
+const DB_SCHEMA_CAPABILITIES = [
+  {
+    title: "Articles & revision history",
+    detail: "Versioned pages, content formats, summaries, and full edit timelines stored consistently on every backend.",
+  },
+  {
+    title: "FTS5 full-text search",
+    detail: "Fast ranked article search powered by SQLite FTS5 without external search services or index drift.",
+  },
+  {
+    title: "Custom graph nodes, edges & slices",
+    detail: "User-defined entity kinds, relationship types, and multi-view hierarchy projections in one schema.",
+  },
+  {
+    title: "Build-scoped provenance claims",
+    detail: "Version- and build-scoped observations attached directly to entities with verification metadata.",
+  },
+  {
+    title: "Federation v1.1 state",
+    detail: "Subscriptions, subscribers, mutual Friend Wikis, UUID maps, delta cursors, and approval-gated handshakes.",
+  },
+  {
+    title: "Atomic OAuth pending signups",
+    detail: "Completes OIDC identity links together with local username and password creation in one transaction.",
+  },
+  {
+    title: "Backup target metadata",
+    detail: "Stores provider presets, schedules, and env-var names only — never raw credentials or tokens in the database.",
+  },
+];
+
+const DB_ADAPTER_SNIPPET = `export interface DbAdapter {
+  query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T[]>;
+  first<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<T | null>;
+  execute(sql: string, params?: unknown[]): Promise<DbRunResult>;
+  batch(stmts: DbStatement[]): Promise<void>;
+  execSchema(sql: string): Promise<void>;
+}`;
 
 const BACKUP_SNAPSHOT_LAYOUT = `graphwiki-snapshot/
 ├── manifest.json              # counts, versions, SHA-256 checksum
@@ -223,7 +293,7 @@ export default function App(props: { demoUrl: string }) {
     if (typeof document !== "undefined") {
       setDark(document.documentElement.classList.contains("dark"));
       const q = new URLSearchParams(window.location.search).get("tab");
-      if (q === "overview" || q === "demos" || q === "extensions" || q === "backups" || q === "pipeline" || q === "architecture" || q === "federation") {
+      if (q === "overview" || q === "demos" || q === "extensions" || q === "databases" || q === "backups" || q === "pipeline" || q === "architecture" || q === "federation") {
         setTab(q);
       }
     }
@@ -253,6 +323,7 @@ export default function App(props: { demoUrl: string }) {
     { id: "overview", label: "Overview" },
     { id: "demos", label: "Demos" },
     { id: "extensions", label: "Extensions" },
+    { id: "databases", label: "Databases" },
     { id: "backups", label: "Backups" },
     { id: "pipeline", label: "Seeding Pipeline" },
     { id: "architecture", label: "Architecture" },
@@ -275,7 +346,7 @@ export default function App(props: { demoUrl: string }) {
               </span>
             </button>
 
-            <nav class="hidden lg:flex items-center gap-1" aria-label="Product sections">
+            <nav class="hidden xl:flex items-center gap-1" aria-label="Product sections">
               <For each={navItems}>
                 {(item) => {
                   const active = () => tab() === item.id;
@@ -309,7 +380,7 @@ export default function App(props: { demoUrl: string }) {
             </Button>
           </div>
         </div>
-        <div class="lg:hidden border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)]/95">
+        <div class="xl:hidden border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)]/95">
           <div class="mswiki-container flex items-center gap-1 overflow-x-auto py-1.5">
             <For each={navItems}>
               {(item) => {
@@ -405,7 +476,10 @@ export default function App(props: { demoUrl: string }) {
                       </div>
                       <Show when={f.actionLabel && f.actionTab}>
                         <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-                          <Show when={f.showBackupIcons}>
+                          <Show when={f.iconStrip === "database"}>
+                            <DatabaseProviderIcons />
+                          </Show>
+                          <Show when={f.iconStrip === "backup"}>
                             <BackupProviderIcons />
                           </Show>
                           <Button variant="outline" size="sm" class="shrink-0" onClick={() => selectTab(f.actionTab!)}>
@@ -733,6 +807,101 @@ export default function App(props: { demoUrl: string }) {
           </div>
         </Show>
 
+        {/* DATABASES DETAILS PAGE */}
+        <Show when={tab() === "databases"}>
+          <div class="mswiki-container py-10 sm:py-14 space-y-8">
+            <div class="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
+              <div class="max-w-3xl space-y-2">
+                <div class="eyebrow inline-flex items-center gap-1.5">
+                  <TerminalIcon class="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                  Storage &amp; Databases
+                </div>
+                <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">
+                  One async adapter across edge and local SQLite
+                </h1>
+                <p class="text-sm leading-relaxed text-[var(--ink-secondary)]">
+                  GraphWiki speaks a single, zero-lock-in async <code>DbAdapter</code> contract. Deploy to Cloudflare
+                  Workers + D1, distributed Turso / libSQL, or Node 24&apos;s built-in <code>node:sqlite</code> without
+                  changing a single repository query or migration.
+                </p>
+              </div>
+              <Button variant="outline" size="sm" class="shrink-0" onClick={() => selectTab("architecture")}>
+                View System Architecture →
+              </Button>
+            </div>
+
+            {/* Supported Engine Cards */}
+            <section class="space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="space-y-1">
+                  <h2 class="text-xl font-bold tracking-tight">Built-in database adapters</h2>
+                  <p class="text-sm text-[var(--ink-secondary)]">
+                    All three adapters ship inside <code>@dev-centr/graphwiki/db-adapter</code> and run the exact same SQLite schema.
+                  </p>
+                </div>
+                <DatabaseProviderIcons />
+              </div>
+              <div class="grid gap-4 sm:grid-cols-3">
+                <For each={DATABASE_PROVIDERS}>
+                  {(db) => (
+                    <Card class="p-5 flex flex-col justify-between gap-4">
+                      <div class="space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <h3 class="text-base font-semibold">{db.name}</h3>
+                          <Badge variant="outline">{db.badge}</Badge>
+                        </div>
+                        <p class="text-xs leading-relaxed text-[var(--ink-secondary)]">{db.summary}</p>
+                      </div>
+                      <div class="space-y-1.5 border-t border-[var(--border-subtle)] pt-3">
+                        <code class="block text-[0.7rem] text-[var(--accent-primary)] truncate">{db.factory}</code>
+                        <code class="block text-[0.68rem] text-[var(--ink-muted)] truncate">{db.config}</code>
+                      </div>
+                    </Card>
+                  )}
+                </For>
+              </div>
+            </section>
+
+            {/* Unified Schema Capabilities */}
+            <section class="space-y-4">
+              <div class="space-y-1">
+                <h2 class="text-xl font-bold tracking-tight">What one unified SQLite schema powers</h2>
+                <p class="text-sm text-[var(--ink-secondary)]">
+                  Every table and FTS5 index migrates identically whether you run locally, on a VPS, or at the global edge.
+                </p>
+              </div>
+              <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <For each={DB_SCHEMA_CAPABILITIES}>
+                  {(cap) => (
+                    <Card class="p-4 space-y-1">
+                      <h3 class="text-sm font-semibold">{cap.title}</h3>
+                      <p class="text-xs leading-relaxed text-[var(--ink-secondary)]">{cap.detail}</p>
+                    </Card>
+                  )}
+                </For>
+              </div>
+            </section>
+
+            {/* Custom DbAdapter Contract */}
+            <Card class="p-6 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="space-y-1">
+                  <div class="eyebrow">Custom Async Adapter</div>
+                  <h2 class="text-lg font-bold tracking-tight">Bring your own SQLite driver in five methods</h2>
+                </div>
+                <Badge variant="outline">better-sqlite3 · bun:sqlite</Badge>
+              </div>
+              <pre class="overflow-x-auto rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-4 text-xs leading-relaxed">
+                <code>{DB_ADAPTER_SNIPPET}</code>
+              </pre>
+              <p class="text-xs text-[var(--ink-secondary)]">
+                Implement <code>query</code>, <code>first</code>, <code>execute</code>, <code>batch</code>, and{" "}
+                <code>execSchema</code> to plug in any other SQLite-compatible runtime or test harness.
+              </p>
+            </Card>
+          </div>
+        </Show>
+
         {/* BACKUPS DETAILS PAGE */}
         <Show when={tab() === "backups"}>
           <div class="mswiki-container py-10 sm:py-14 space-y-8">
@@ -892,6 +1061,11 @@ export default function App(props: { demoUrl: string }) {
                 local development &amp; unit tests). Migrations cover pages, revisions, FTS5 search, graph slices,
                 claim provenance, federation v1.1 tables, and atomic OAuth pending signups.
               </p>
+              <div class="pt-1">
+                <Button variant="outline" size="sm" onClick={() => selectTab("databases")}>
+                  See supported database adapters →
+                </Button>
+              </div>
             </Card>
           </div>
         </Show>
