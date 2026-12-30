@@ -40,17 +40,18 @@ Every hot-path query in [`src/core/graph.ts`](../src/core/graph.ts) is shallow a
 
 ```mermaid
 flowchart LR
-  subgraph A["Path A — Single-DB Edge Architecture (Recommended Default)"]
+  subgraph A["Path A — Single-Model Relational Default (Recommended)"]
     direction LR
     ReqA["Reader / API Request"] --> CoreA["GraphWiki Core"]
     CoreA --> DbA["DbAdapter (SQLite / Turso / D1)\npages + pages_fts + graph_nodes\n+ graph_edges + auth + sessions"]
   end
 
-  subgraph B["Path B — Dual-Model (Opt-In for 100k+ Nodes / 5+ Hop Queries)"]
+  subgraph B["Path B — Connected Dual-Model (Opt-In for 100k+ Nodes / 5+ Hops)"]
     direction LR
     ReqB["Reader / API Request"] --> CoreB["GraphWiki Core"]
-    CoreB -->|"Canonical ACID writes,\narticles, FTS5, auth"| DbB["DbAdapter (SQLite / Turso / D1)"]
-    CoreB -->|"Deep traversals &\ngraph analytics"| GraphB["Optional GraphStore\n(Kuzu / FalkorDB / Neo4j / SurrealDB)"]
+    CoreB -->|"Canonical ACID writes,\narticles, FTS5, auth"| DbB["Model 1 — Relational Truth\nDbAdapter (SQLite / Turso / D1)"]
+    CoreB -->|"Deep traversals &\ngraph analytics"| GraphB["Model 2 — Connected Graph Projection\nGraphStore (Kuzu / FalkorDB / Neo4j / SurrealDB)"]
+    DbB -. "node_key / page_uuid\nsync & deterministic rebuild" .-> GraphB
   end
 ```
 
@@ -74,10 +75,34 @@ export interface GraphStore {
 
 When a native graph backend is enabled, the SQL database remains the **authoritative ledger** (and backup source). If the secondary graph store is ever rebuilt or swapped, it can be re-projected deterministically from `graph_nodes` and `graph_edges` (or from `graph/relationships.json` inside a plain-text backup snapshot).
 
-## When to stay on SQLite / Turso / D1 vs. add a `GraphStore`
+## When a real graph DB actually becomes a value proposition (crossover thresholds)
 
-- **Stay on SQLite / Turso / D1 (Default):** Up to ~50k–100k nodes, mostly 1-hop *Connected Articles* and depth-≤4 slice trees, edge/serverless hosting (Cloudflare Workers, Netlify, Vercel), or single-box simplicity.
-- **Consider attaching a `GraphStore`:** 100k+ nodes and 1M+ edges, interactive 5+ hop pathfinding or pattern queries, or live graph-science algorithms that outgrow periodic batch computation.
+Use the signals below to decide when attaching a native graph database stops being a deoptimization and starts paying for its operational cost:
+
+| Signal | Stay on SQLite / Turso / D1 (Default) | Real Graph Becomes a Value Prop |
+| --- | --- | --- |
+| **Scale & density** | `< 50k` nodes / `< 250k` edges (`50k–100k` is a gray zone where good indexes + caching often still win) | **`100k+` nodes, `1M+` edges, or dense hub graphs** (avg degree `> 20–50`) where recursive CTE join fan-out degrades |
+| **Traversal depth** | `1–2` hops (ego-graph, backlinks) and bounded `≤ 4` hops (cached slice trees) | **Frequent `5+` hop traversals**, variable-length path queries (`A -[*]-> B`), or shortest-path / blast-radius chains |
+| **Query shapes** | Article CRUD, FTS5 full-text search, shallow *Connected Articles* panels | **Multi-hop subgraph pattern matching** (e.g., motif/triangle queries across provenance & entities) and **interactive graph algorithms** (PageRank, betweenness centrality, community detection, path enumeration) |
+| **Freshness & latency budget** | Occasional analytics that can run nightly/batch into a SQL metrics table | **Interactive, sub-50 ms p95 deep traversals** under continuous live edits |
+| **Operational break-even** | Edge/serverless single-DB simplicity (Cloudflare Workers + D1, zero cold starts, low $/mo) | Workloads where deep-query gains justify an embedded native binary (**start with embedded Kuzu** in-process on Node/VPS to avoid network RTTs) or a dedicated graph cluster (**FalkorDB, Neo4j, SurrealDB**) |
+
+> **Practical rule of thumb:** Do not guess early — benchmark your actual query shapes. If you cross these thresholds on a Node/VPS host, **embedded Kuzu** is the lowest-friction first step because it runs in-process without adding a separate network-hop server. Move to a remote cluster (FalkorDB, Neo4j, or SurrealDB) only when multiple app servers must share one mutable graph or you need distributed graph scale.
+
+## Strategy option: add a graph as a connected second model (no rip-and-replace)
+
+You do **not** have to migrate off your relational database to get real graph performance. GraphWiki explicitly supports three deployment strategies:
+
+1. **Single-model relational (Default):** SQLite / Turso / D1 only — fastest end-to-end and simplest to operate for ~99% of wikis.
+2. **Connected dual-model (Recommended upgrade path):** Keep **Model 1** (SQLite / Turso / D1) as the canonical relational system of record, and **attach Model 2** (embedded Kuzu, FalkorDB, Neo4j, or SurrealDB) as a connected secondary graph model linked directly to Model 1.
+3. **Full graph-first migration (Rarely recommended for wikis):** Moving article text, FTS5 search, and auth into a graph DB adds hosting cost and loses single-file portability and edge reads.
+
+### How Model 1 and Model 2 connect cleanly
+
+- **Shared stable keys:** Every node in Model 2 carries Model 1's canonical `node_key` / `page_uuid` (and optional `revision_id`), so relationships in the graph always resolve unambiguously back to relational rows.
+- **One-way write projection (no split-brain):** All edits commit atomically to Model 1 first (`pages`, `pages_fts`, `graph_nodes`, `graph_edges`), then sync/project to Model 2 via write hooks or an outbox. Model 2 is never the sole owner of article text, history, or auth.
+- **Query-shape routing + relational hydration:** 95%+ of traffic (article reads, FTS5 search, 1-hop *Connected Articles*, auth) stays zero-hop on Model 1. Deep multi-hop queries hit Model 2 and return matching `node_key`s, which then hydrate titles, snippets, and permissions from Model 1.
+- **Zero-risk adoption, swap, or rollback:** Start on SQLite/Turso today, attach Model 2 later with zero content migration, rebuild Model 2 deterministically from `graph_nodes`/`graph_edges` (or `graph/relationships.json` inside a plain-text backup), swap Kuzu ↔ FalkorDB / Neo4j / SurrealDB freely, or disable Model 2 cleanly at any time.
 
 ## Current implementation status
 

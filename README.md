@@ -38,7 +38,7 @@ pnpm build
 
 ## Documentation
 
-- [Database Architecture](docs/DATABASE-ARCHITECTURE.md) — Why SQLite / Turso / D1 adjacency tables beat a dedicated graph database for typical wikis, plus dual-model `DbAdapter` + optional `GraphStore` design.
+- [Database Architecture](docs/DATABASE-ARCHITECTURE.md) — Why SQLite / Turso / D1 adjacency tables beat a dedicated graph database for typical wikis, the crossover thresholds where real graph engines pay off, and the connected dual-model strategy (`DbAdapter` + optional `GraphStore`).
 - [Environment Variables](docs/ENV-VARIABLES.md) — Names-only environment variable registry.
 
 ## License
