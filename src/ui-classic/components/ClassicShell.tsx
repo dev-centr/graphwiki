@@ -2,15 +2,14 @@ import { useLocation, useNavigate } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { AuthProvider, useAuth } from "../../ui-shared/auth-context.tsx";
+import { ReadingPrefsProvider, useReadingPrefs } from "../../ui-shared/reading-prefs.tsx";
+import { resolveSearchNavigation } from "../../ui-shared/wiki-helpers.ts";
 import { BrandMark } from "../../ui-modern/components/ui/brand-mark.tsx";
-import { MoonIcon, SearchIcon, SunIcon } from "../../ui-modern/components/ui/icons.tsx";
+import { BellIcon, MoonIcon, SearchIcon, SunIcon } from "../../ui-modern/components/ui/icons.tsx";
 import { SiteConfigProvider, useSiteConfig } from "../../ui-modern/lib/site-config-context.tsx";
+import { registerMsWikiWebMcp } from "../../ui-modern/lib/webmcp.ts";
 import type { WikiSiteConfig } from "../../core/site-config.ts";
 import { ClassicPageProvider, useClassicPage } from "../lib/classic-page-context.tsx";
-
-type FontSizePref = "0" | "1" | "2";
-type WidthPref = "1" | "0";
-type ColorPref = "system" | "light" | "dark";
 
 function ClassicShellInner(props: {
   initialRelatedWikis?: Array<{ slug: string; display_name: string; base_url: string }>;
@@ -20,14 +19,22 @@ function ClassicShellInner(props: {
   const navigate = useNavigate();
   const location = useLocation();
   const { config, demoMode, isDemoAdmin, demoHandle, hasDemoOverlay, refreshConfig, setPreviewUi, applyLocalConfigState } = useSiteConfig();
-  const { user, hasUsers, openAuthModal, exitDemoAdmin, logout } = useAuth();
-  const { toc, currentSlug, rightRailExtra } = useClassicPage();
+  const { user, hasUsers, unreadCount, openAuthModal, exitDemoAdmin, logout } = useAuth();
+  const { toc, currentSlug, rightRailExtra, leftExploreExtra } = useClassicPage();
+  const {
+    fontSize,
+    setFontSize,
+    widthPref,
+    setWidthPref,
+    colorPref,
+    setColorPref,
+    isDark,
+    toggleQuickDark,
+    stickyTables,
+    setStickyTables,
+  } = useReadingPrefs();
 
   const [sidebarTab, setSidebarTab] = createSignal<"toc" | "tree">("toc");
-  const [fontSize, setFontSize] = createSignal<FontSizePref>("1");
-  const [widthPref, setWidthPref] = createSignal<WidthPref>("1");
-  const [colorPref, setColorPref] = createSignal<ColorPref>("light");
-  const [stickyTables, setStickyTables] = createSignal(true);
 
   const [searchQuery, setSearchQuery] = createSignal("");
   const [searchHits, setSearchHits] = createSignal<any[]>([]);
@@ -40,47 +47,14 @@ function ClassicShellInner(props: {
   let searchInputRef: HTMLInputElement | undefined;
   let searchTimer: number | undefined;
 
-  const applyColorMode = (pref: ColorPref) => {
+  const applyColorMode = (pref: "system" | "light" | "dark") => {
     setColorPref(pref);
-    if (typeof document === "undefined") return;
-    const isDark =
-      pref === "dark" ||
-      (pref === "system" && typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
-    document.documentElement.classList.toggle("dark", isDark);
-    try {
-      localStorage.setItem("mw-classic-color", pref);
-      localStorage.setItem("graphwiki-theme", isDark ? "dark" : "light");
-    } catch {
-      // ignore
-    }
+    void refreshConfig();
   };
 
-  const applyFontSize = (v: FontSizePref) => {
-    setFontSize(v);
-    try {
-      localStorage.setItem("mw-font-size", v);
-    } catch {
-      // ignore
-    }
-  };
-
-  const applyWidth = (v: WidthPref) => {
-    setWidthPref(v);
-    try {
-      localStorage.setItem("mw-content-width", v);
-    } catch {
-      // ignore
-    }
-  };
-
-  const applySticky = (checked: boolean) => {
-    setStickyTables(checked);
-    try {
-      localStorage.setItem("mw-sticky-tables", checked ? "on" : "off");
-    } catch {
-      // ignore
-    }
-  };
+  const applyFontSize = setFontSize;
+  const applyWidth = setWidthPref;
+  const applySticky = setStickyTables;
 
   const loadSidebarData = async () => {
     try {
@@ -111,22 +85,7 @@ function ClassicShellInner(props: {
 
   onSettled(() => {
     if (typeof window === "undefined") return;
-    try {
-      const fs = localStorage.getItem("mw-font-size");
-      if (fs === "0" || fs === "1" || fs === "2") setFontSize(fs);
-      const w = localStorage.getItem("mw-content-width");
-      if (w === "0" || w === "1") setWidthPref(w);
-      const st = localStorage.getItem("mw-sticky-tables");
-      if (st === "off") setStickyTables(false);
-      const cp = localStorage.getItem("mw-classic-color");
-      if (cp === "system" || cp === "light" || cp === "dark") {
-        setColorPref(cp);
-      } else {
-        setColorPref(document.documentElement.classList.contains("dark") ? "dark" : "light");
-      }
-    } catch {
-      // ignore
-    }
+    registerMsWikiWebMcp((to) => navigate(to));
 
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -168,17 +127,14 @@ function ClassicShellInner(props: {
     e.preventDefault();
     const q = searchQuery().trim();
     if (!q) return;
+    let results: any[] = [];
     const res = await fetch(`/api/v1/search?q=${encodeURIComponent(q)}`);
     if (res.ok) {
       const data = await res.json();
-      if (data.results?.length > 0) {
-        setSearchOpen(false);
-        navigate(`/wiki/${encodeURIComponent(data.results[0].slug)}`);
-        return;
-      }
+      results = data.results || [];
     }
     setSearchOpen(false);
-    navigate("/explore");
+    navigate(resolveSearchNavigation(q, results));
   };
 
   const resetDemoOverlay = async () => {
@@ -193,8 +149,8 @@ function ClassicShellInner(props: {
   const isAdminOrDemo = () => user()?.role === "admin" || isDemoAdmin();
 
   const toggleQuickTheme = () => {
-    const isDark = typeof document !== "undefined" && document.documentElement.classList.contains("dark");
-    applyColorMode(isDark ? "light" : "dark");
+    toggleQuickDark();
+    void refreshConfig();
   };
 
   return (
@@ -322,7 +278,10 @@ function ClassicShellInner(props: {
                     >
                       <div class="hybrid-search-hit-head">
                         <span>{hit.title}</span>
-                        <Show when={hit.entity_kind}>
+                        <Show when={hit.is_disambiguation}>
+                          <span class="hybrid-badge hybrid-badge-docs">Disambiguation</span>
+                        </Show>
+                        <Show when={hit.entity_kind && !hit.is_disambiguation}>
                           <span class="hybrid-badge hybrid-badge-neutral">{hit.entity_kind.replace(/_/g, " ")}</span>
                         </Show>
                       </div>
@@ -332,6 +291,16 @@ function ClassicShellInner(props: {
                     </a>
                   )}
                 </For>
+                <Show when={searchHits().length >= 2 && searchQuery().trim()}>
+                  <a
+                    href={`/disambiguation/${encodeURIComponent(searchQuery().trim())}`}
+                    class="hybrid-search-hit"
+                    style={{ "border-top": "1px solid var(--border-color-muted)", color: "var(--color-link)", "font-weight": "600", "font-size": "0.8rem" }}
+                    onClick={() => setSearchOpen(false)}
+                  >
+                    Disambiguate / see all matches for &ldquo;{searchQuery().trim()}&rdquo; &rarr;
+                  </a>
+                </Show>
               </div>
             </Show>
           </div>
@@ -356,10 +325,43 @@ function ClassicShellInner(props: {
               title="Toggle light/dark theme"
               aria-label="Toggle light/dark theme"
             >
-              <Show when={colorPref() === "dark"} fallback={<MoonIcon />}>
+              <Show when={isDark()} fallback={<MoonIcon />}>
                 <SunIcon />
               </Show>
             </button>
+            <Show when={user()?.role === "admin"}>
+              <a
+                class="hybrid-icon-btn"
+                href="/admin?tab=inbox"
+                title="Admin notification inbox"
+                aria-label="Admin notification inbox"
+                style={{ position: "relative" }}
+              >
+                <BellIcon />
+                <Show when={unreadCount() > 0}>
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: "2px",
+                      right: "2px",
+                      "min-width": "14px",
+                      height: "14px",
+                      "border-radius": "999px",
+                      background: "var(--color-warning)",
+                      color: "#fff",
+                      "font-size": "0.62rem",
+                      "font-weight": "700",
+                      display: "inline-flex",
+                      "align-items": "center",
+                      "justify-content": "center",
+                      padding: "0 3px",
+                    }}
+                  >
+                    {unreadCount()}
+                  </span>
+                </Show>
+              </a>
+            </Show>
             <Show when={isAdminOrDemo()}>
               <a class="hybrid-icon-btn" href="/admin" title="Admin Panel" aria-label="Admin Panel">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -450,6 +452,7 @@ function ClassicShellInner(props: {
                     <ul class="mw-tree-list">
                       <li><a href="/" class={location.pathname === "/" ? "is-current" : ""}>Main Page</a></li>
                       <li><a href="/explore" class={location.pathname.startsWith("/explore") ? "is-current" : ""}>Article Explorer</a></li>
+                      <li><a href="/disambiguation" class={location.pathname.startsWith("/disambiguation") ? "is-current" : ""}>Disambiguation</a></li>
                       <li><a href="/federation" class={location.pathname.startsWith("/federation") ? "is-current" : ""}>Connected Wikis</a></li>
                       <li><a href="/about" class={location.pathname.startsWith("/about") ? "is-current" : ""}>How it works</a></li>
                       <Show when={isAdminOrDemo()}>
@@ -457,6 +460,10 @@ function ClassicShellInner(props: {
                       </Show>
                     </ul>
                   </div>
+
+                  <Show when={leftExploreExtra()}>
+                    {(renderFn) => <div class="mw-tree-ns">{renderFn()()}</div>}
+                  </Show>
 
                   <Show when={effectiveTreePages().length > 0}>
                     <div class="mw-tree-ns">
@@ -526,6 +533,7 @@ function ClassicShellInner(props: {
                   <ul class="vector-tools-list">
                     <li><a href="/">Main Page</a></li>
                     <li><a href="/explore">Article Explorer</a></li>
+                    <li><a href="/disambiguation">Disambiguation</a></li>
                     <li><a href="/federation">Connected Wikis</a></li>
                     <li><a href="/about">How it works</a></li>
                     <li><a href="/.well-known/wiki-federation.json">Federation JSON</a></li>
@@ -553,6 +561,7 @@ function ClassicShellInner(props: {
           </div>
           <div style={{ "margin-top": "0.25rem" }}>
             <a href="/about">How it works</a> &middot;{" "}
+            <a href="/disambiguation">Disambiguation</a> &middot;{" "}
             <a href="/.well-known/wiki-federation.json">Federation v1.1 JSON</a> &middot;{" "}
             <a href="/feeds/uuid-map.atom">UUID Map Atom</a> &middot;{" "}
             <a href="/feeds/changes.rss">Changes RSS</a> &middot;{" "}
@@ -596,13 +605,15 @@ export function ClassicShell(props: {
   }
   return (
     <SiteConfigProvider initialConfig={props.initialConfig}>
-      <AuthProvider>
-        <ClassicPageProvider>
-          <ClassicShellInner initialRelatedWikis={props.initialRelatedWikis} initialTreePages={props.initialTreePages}>
-            {props.children}
-          </ClassicShellInner>
-        </ClassicPageProvider>
-      </AuthProvider>
+      <ReadingPrefsProvider>
+        <AuthProvider>
+          <ClassicPageProvider>
+            <ClassicShellInner initialRelatedWikis={props.initialRelatedWikis} initialTreePages={props.initialTreePages}>
+              {props.children}
+            </ClassicShellInner>
+          </ClassicPageProvider>
+        </AuthProvider>
+      </ReadingPrefsProvider>
     </SiteConfigProvider>
   );
 }

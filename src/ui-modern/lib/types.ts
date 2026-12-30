@@ -72,6 +72,49 @@ export interface ClaimRow {
   page_title?: string | null;
 }
 
+export interface DisambiguationEntry {
+  slug: string;
+  title: string;
+  summary: string;
+  entity_kind: string;
+  categories: string[];
+  node_key: string | null;
+  relation_label: string;
+  source: "curated" | "link" | "alias" | "search";
+}
+
+export interface DisambiguatedByRef {
+  slug: string;
+  title: string;
+  term: string;
+}
+
+export interface DisambiguationPageSummary {
+  slug: string;
+  title: string;
+  term: string;
+  summary: string;
+  entry_count: number;
+  targets: Array<{ slug: string; title: string; entity_kind: string }>;
+}
+
+export interface DisambiguationResolution {
+  term: string;
+  normalizedSlug: string;
+  isExplicit: boolean;
+  page: {
+    id: number;
+    slug: string;
+    title: string;
+    summary: string;
+    rendered_html: string;
+    raw_content: string;
+    categories: string[];
+  } | null;
+  entries: DisambiguationEntry[];
+  groupedByKind: Record<string, DisambiguationEntry[]>;
+}
+
 export interface AuthUser {
   id: number | null;
   username: string;

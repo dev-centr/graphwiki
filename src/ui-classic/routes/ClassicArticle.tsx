@@ -1,12 +1,14 @@
-import { Meta, Title } from "@solidjs/meta";
+import { Meta, Script, Title } from "@solidjs/meta";
 import { useParams } from "@solidjs/router";
-import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { formatAuthorCredit, parseAuthorCredit, parseKeywords } from "../../core/metadata.ts";
 import type { DocumentFormat } from "../../core/site-config.ts";
 import { useAuth } from "../../ui-shared/auth-context.tsx";
+import { friendlyEntityKind, friendlyRelation, insertEditorMarkup } from "../../ui-shared/wiki-helpers.ts";
 import { Skeleton } from "../../ui-modern/components/ui/card.tsx";
+import { DisambiguationIcon } from "../../ui-modern/components/ui/icons.tsx";
 import { useSiteConfig } from "../../ui-modern/lib/site-config-context.tsx";
-import type { EgoEdgeItem, EgoGraphResponse } from "../../ui-modern/lib/types.ts";
+import type { DisambiguatedByRef, DisambiguationEntry, EgoEdgeItem, EgoGraphResponse, SliceTreeResponse } from "../../ui-modern/lib/types.ts";
 import { useClassicPage } from "../lib/classic-page-context.tsx";
 
 const FORMAT_LABELS: Record<DocumentFormat, string> = {
@@ -17,25 +19,11 @@ const FORMAT_LABELS: Record<DocumentFormat, string> = {
   plaintext: "Plain Text",
 };
 
-const RELATION_LABELS: Record<string, string> = {
-  implements: "Implements",
-  contains: "Includes",
-  configured_by: "Configured by",
-  depends_on: "Depends on",
-  conflicts_with: "Conflicts with",
-  supersedes: "Replaces",
-  documents: "Documented in",
-  observed_in: "Observed in",
-  aliases: "Also known as",
-};
-
-const friendlyRelation = (raw: string) => RELATION_LABELS[raw] || raw.replace(/_/g, " ");
-
 export default function ClassicArticlePage(props: { initialData?: any }) {
   const params = useParams();
   const { user, openAuthModal } = useAuth();
   const { config } = useSiteConfig();
-  const { setToc, setCurrentSlug, setRightRailExtra } = useClassicPage();
+  const { setToc, setCurrentSlug, setRightRailExtra, setLeftExploreExtra } = useClassicPage();
 
   const currentSlug = () => params.slug || "Blue_Whale";
   const [mode, setMode] = createSignal<"read" | "edit" | "history">("read");
@@ -44,15 +32,27 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
   const [history, setHistory] = createSignal<any[]>([]);
   const [historySlug, setHistorySlug] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
+  const [slices, setSlices] = createSignal<Array<{ slug: string; name: string }>>([]);
+  const [activeSlice, setActiveSlice] = createSignal<string>(props.initialData?.initialSliceSlug || "overview");
+  const [sliceTree, setSliceTree] = createSignal<SliceTreeResponse | null>(null);
+  const [disambigFilter, setDisambigFilter] = createSignal("");
 
+  const effectiveSlices = (): Array<{ slug: string; name: string }> =>
+    slices().length > 0 ? slices() : ((props.initialData?.slices ?? []) as Array<{ slug: string; name: string }>);
   const effectiveData = () =>
     (data()?.page?.slug === currentSlug() ? data() : null) ??
     (props.initialData?.page?.slug === currentSlug() ? props.initialData : null);
   const effectiveHistory = () =>
     historySlug() === currentSlug() && history().length > 0 ? history() : (effectiveData()?.revisions ?? []);
+  const effectiveSliceTree = (): SliceTreeResponse | null =>
+    sliceTree() ??
+    (activeSlice() === (effectiveData()?.initialSliceSlug || "overview")
+      ? (effectiveData()?.initialSlice ?? null)
+      : null);
 
   const [editBody, setEditBody] = createSignal("");
   const [editFormat, setEditFormat] = createSignal<DocumentFormat>("markdown");
+  const [editIsDisambiguation, setEditIsDisambiguation] = createSignal(false);
   const [editSummary, setEditSummary] = createSignal("");
   const [saveMsg, setSaveMsg] = createSignal<string | null>(null);
 
@@ -78,10 +78,97 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
 
   const ego = (): EgoGraphResponse | null => effectiveData()?.ego ?? null;
   const aliases = (): string[] => (ego()?.focus?.metadata?.aliases as string[]) ?? [];
+  const isDisambig = () => Boolean(effectiveData()?.page?.is_disambiguation);
+  const disambigEntries = (): DisambiguationEntry[] => effectiveData()?.disambiguation?.entries ?? [];
+  const disambigTerm = (): string =>
+    effectiveData()?.disambiguation?.term || (effectiveData()?.page?.title || "").replace(/\s*\(disambiguation\)$/i, "");
+  const disambiguatedBy = (): DisambiguatedByRef[] => effectiveData()?.disambiguatedBy ?? [];
+  const filteredDisambigGroups = createMemo<Array<[string, DisambiguationEntry[]]>>(() => {
+    const q = disambigFilter().trim().toLowerCase();
+    const entries = !q
+      ? disambigEntries()
+      : disambigEntries().filter(
+          (e) =>
+            e.title.toLowerCase().includes(q) ||
+            e.summary.toLowerCase().includes(q) ||
+            e.entity_kind.toLowerCase().includes(q) ||
+            e.relation_label.toLowerCase().includes(q)
+        );
+    const grouped: Record<string, DisambiguationEntry[]> = {};
+    for (const entry of entries) {
+      const k = (entry.entity_kind || "article").trim().toLowerCase();
+      grouped[k] = grouped[k] ?? [];
+      grouped[k].push(entry);
+    }
+    return Object.entries(grouped);
+  });
+  const missingTitle = () => (params.slug || "New_Article").replace(/_/g, " ");
+
+  const loadSlice = async (slug: string) => {
+    setActiveSlice(slug);
+    const res = await fetch(`/api/v1/graph/slice/${encodeURIComponent(slug)}`);
+    if (res.ok) setSliceTree(await res.json());
+  };
+
+  const renderSliceSidebar = () => (
+    <div>
+      <div class="mw-tree-ns-title">Browse by View</div>
+      <div style={{ padding: "0.2rem 0.25rem 0.45rem" }}>
+        <select
+          class="mw-select"
+          style={{ width: "100%", height: "1.85rem", "font-size": "0.78rem" }}
+          value={activeSlice()}
+          onChange={(e) => void loadSlice(e.currentTarget.value)}
+          aria-label="Select browsing view"
+        >
+          <For each={effectiveSlices()}>
+            {(s) => <option value={s.slug}>{s.name}</option>}
+          </For>
+        </select>
+      </div>
+      <Show
+        when={effectiveSliceTree()}
+        fallback={<p style={{ color: "var(--color-subtle)", "font-size": "0.76rem", padding: "0 0.35rem", margin: "0" }}>Loading view…</p>}
+      >
+        <ul class="mw-tree-list">
+          <For each={effectiveSliceTree()?.roots ?? []}>
+            {(root) => (
+              <li>
+                <a
+                  href={root.node.page_slug ? `/wiki/${encodeURIComponent(root.node.page_slug)}` : "#"}
+                  class={root.node.page_slug === currentSlug() ? "is-current" : ""}
+                  style={{ "font-weight": "600" }}
+                >
+                  {root.node.display_name}
+                </a>
+                <Show when={root.children.length > 0}>
+                  <ul class="mw-tree-list" style={{ "padding-left": "0.65rem", "border-left": "1px solid var(--border-color-muted)", "margin-left": "0.45rem" }}>
+                    <For each={root.children}>
+                      {(child) => (
+                        <li>
+                          <a
+                            href={child.node.page_slug ? `/wiki/${encodeURIComponent(child.node.page_slug)}` : "#"}
+                            class={child.node.page_slug === currentSlug() ? "is-current" : ""}
+                          >
+                            {child.node.display_name}
+                          </a>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </Show>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+    </div>
+  );
 
   const applyClassicChrome = (d: any, slug: string) => {
     setCurrentSlug(slug);
     setEditBody(d.page.raw_content || "");
+    setEditIsDisambiguation(Boolean(d.page.is_disambiguation));
     const m = d.metadata || d.page?.metadata || {};
     setMetaDesc(m.description || "");
     setMetaAudience(m.audience || "");
@@ -101,6 +188,7 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
         level: Number(h.level || 2),
       }))
     );
+    setLeftExploreExtra(renderSliceSidebar);
     setRightRailExtra(() => (
       <div>
         <h2 class="vector-rail-heading">Connected Articles</h2>
@@ -145,6 +233,7 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
     if (needsSkeleton) setLoading(true);
     setError(null);
     setSaveMsg(null);
+    setDisambigFilter("");
     setCurrentSlug(slug);
     const wantsEdit =
       typeof window !== "undefined" && new URLSearchParams(window.location.search).get("edit") === "1";
@@ -153,10 +242,26 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
     try {
       const res = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}`);
       if (!res.ok) {
-        setError(res.status === 404 ? `This page ("${slug.replace(/_/g, " ")}") does not exist yet.` : "Failed to load article.");
-        setData(null);
-        setToc([]);
-        setRightRailExtra(null);
+        if (res.status === 404 && wantsEdit && user()) {
+          const title = slug.replace(/_/g, " ");
+          setData({
+            page: { slug, title, raw_content: "## Overview\n\n", rendered_html: "", categories: [], toc: [], is_disambiguation: false },
+            ego: null,
+            claims: [],
+            disambiguation: null,
+            disambiguatedBy: [],
+          });
+          setEditBody("## Overview\n\n");
+          setEditIsDisambiguation(/_\(disambiguation\)$/i.test(slug));
+          setError(null);
+          setMode("edit");
+        } else {
+          setError(res.status === 404 ? `This page ("${slug.replace(/_/g, " ")}") does not exist yet.` : "Failed to load article.");
+          setData(null);
+          setToc([]);
+          setRightRailExtra(null);
+          setLeftExploreExtra(null);
+        }
       } else {
         const d = await res.json();
         setData(d);
@@ -191,20 +296,33 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
     }
   );
 
+  createEffect(
+    () => activeSlice(),
+    (slug) => {
+      if (typeof window === "undefined") return;
+      if (!effectiveSlices().length) {
+        void (async () => {
+          const sr = await fetch("/api/v1/graph/slices");
+          if (sr.ok) {
+            const loaded = ((await sr.json()).slices || []) as Array<{ slug: string; name: string }>;
+            setSlices(loaded);
+          }
+        })();
+      }
+      if (slug === (effectiveData()?.initialSliceSlug || "overview") && effectiveSliceTree()) return;
+      void loadSlice(slug);
+    }
+  );
+
   onCleanup(() => {
     setToc([]);
     setRightRailExtra(null);
+    setLeftExploreExtra(null);
     setCurrentSlug(undefined);
   });
 
   const insertMarkup = (before: string, after: string, fallback: string) => {
-    if (!textareaRef) return;
-    const s = textareaRef.selectionStart;
-    const e = textareaRef.selectionEnd;
-    const sel = editBody().slice(s, e) || fallback;
-    const next = editBody().slice(0, s) + before + sel + after + editBody().slice(e);
-    setEditBody(next);
-    textareaRef.focus();
+    insertEditorMarkup(textareaRef, editBody(), setEditBody, before, after, fallback);
   };
 
   const saveEdit = async (e: Event) => {
@@ -223,6 +341,7 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
         title: effectiveData()?.page?.title || slug.replace(/_/g, " "),
         content: editBody(),
         contentModel: chosenFormat,
+        isDisambiguation: editIsDisambiguation(),
         summary: editSummary() || "Classic Vector edit",
         metadata: {
           description: metaDesc(),
@@ -309,6 +428,27 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
               <Show when={origCredit()}><Meta name="dcterms.creator" content={origCredit()} /></Show>
               <Show when={lastCredit()}><Meta name="dcterms.contributor" content={lastCredit()} /></Show>
               <Show when={meta().keywords?.length}><Meta name="keywords" content={meta().keywords.join(", ")} /></Show>
+              <Script type="application/ld+json">
+                {JSON.stringify({
+                  "@context": "https://schema.org",
+                  "@graph": [
+                    {
+                      "@type": p().is_disambiguation ? "CollectionPage" : "TechArticle",
+                      ...(p().is_disambiguation ? { name: p().title } : { headline: p().title }),
+                      description: meta().description || p().summary || `${p().title} on ${config().siteName}`,
+                      dateCreated: p().orig_created_at || p().created_at || undefined,
+                      dateModified: p().updated_at || undefined,
+                    },
+                    {
+                      "@type": "BreadcrumbList",
+                      itemListElement: [
+                        { "@type": "ListItem", position: 1, name: config().siteName, item: "/" },
+                        { "@type": "ListItem", position: 2, name: p().title, item: `/wiki/${encodeURIComponent(p().slug)}` },
+                      ],
+                    },
+                  ],
+                })}
+              </Script>
             </>
           );
         }}
@@ -324,7 +464,7 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
         <div class="ambox ambox-notice" style={{ "margin-top": "1rem" }}>
           <div class="ambox-title">This page does not exist yet</div>
           <p>{error()}</p>
-          <div style={{ display: "flex", gap: "0.5rem", "margin-top": "0.65rem" }}>
+          <div style={{ display: "flex", gap: "0.5rem", "flex-wrap": "wrap", "margin-top": "0.65rem" }}>
             <button
               type="button"
               class="hybrid-btn hybrid-btn-primary"
@@ -334,17 +474,23 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
                   return;
                 }
                 setData({
-                  page: { title: (params.slug || "New_Article").replace(/_/g, " "), raw_content: "## Overview\n\n", rendered_html: "", categories: [], toc: [] },
+                  page: { slug: params.slug || "New_Article", title: missingTitle(), raw_content: "## Overview\n\n", rendered_html: "", categories: [], toc: [], is_disambiguation: false },
                   ego: null,
                   claims: [],
+                  disambiguation: null,
+                  disambiguatedBy: [],
                 });
                 setEditBody("## Overview\n\n");
+                setEditIsDisambiguation(/_\(disambiguation\)$/i.test(params.slug || ""));
                 setError(null);
                 setMode("edit");
               }}
             >
               {user() ? "Create this page" : "Log in to create"}
             </button>
+            <a class="hybrid-btn" href={`/disambiguation/${encodeURIComponent(missingTitle())}`} style={{ "text-decoration": "none" }}>
+              Search &amp; disambiguate &ldquo;{missingTitle()}&rdquo;
+            </a>
             <a class="hybrid-btn" href="/explore" style={{ "text-decoration": "none" }}>
               Browse Article Explorer
             </a>
@@ -365,7 +511,12 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
               <div class="vector-page-titlebar-meta">
                 <span class="hybrid-badge hybrid-badge-live">Live Wiki</span>
                 <Show when={isReady()} fallback={<Skeleton class="h-[22px] w-24 rounded-full" />}>
-                  <Show when={ego()?.focus}>
+                  <Show when={isDisambig()}>
+                    <span class="hybrid-badge hybrid-badge-docs" style={{ display: "inline-flex", gap: "0.25rem" }}>
+                      <DisambiguationIcon class="h-3.5 w-3.5" /> Disambiguation
+                    </span>
+                  </Show>
+                  <Show when={!isDisambig() && ego()?.focus}>
                     {(f) => <span class="hybrid-badge hybrid-badge-docs">{f().entity_kind.replace(/_/g, " ")}</span>}
                   </Show>
                 </Show>
@@ -401,6 +552,20 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
             <div class="mw-sitesub">From {config().siteName}</div>
             <Show when={isReady() && aliases().length > 0}>
               <div class="mw-hatnote">Also known as: {aliases().join(", ")}</div>
+            </Show>
+            <Show when={isReady() && !isDisambig() && disambiguatedBy().length > 0}>
+              <div class="mw-hatnote">
+                For other uses, see{" "}
+                <For each={disambiguatedBy()}>
+                  {(ref, idx) => (
+                    <>
+                      <Show when={idx() > 0}>, </Show>
+                      <a href={`/wiki/${encodeURIComponent(ref.slug)}`}>{ref.title}</a>
+                    </>
+                  )}
+                </For>
+                .
+              </div>
             </Show>
             <Show when={isReady() && p()!.slug !== "Main_Page" && (() => {
               const m = effectiveData()?.metadata || p()!.metadata || {};
@@ -461,7 +626,66 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
                   </div>
                 }
               >
+              <Show when={isDisambig() && disambigEntries().length > 0}>
+                <div class="mw-parser-output">
+                  <Show when={disambigEntries().length > 4}>
+                    <div style={{ "margin-bottom": "0.85rem", "max-width": "22rem" }}>
+                      <input
+                        type="search"
+                        class="mw-input"
+                        style={{ width: "100%", "box-sizing": "border-box" }}
+                        value={disambigFilter()}
+                        onInput={(e) => setDisambigFilter(e.currentTarget.value)}
+                        placeholder={`Filter "${disambigTerm()}" meanings…`}
+                        aria-label="Filter disambiguation meanings"
+                      />
+                    </div>
+                  </Show>
+                  <For each={filteredDisambigGroups()}>
+                    {([kind, items]) => (
+                      <section>
+                        <h2>{friendlyEntityKind(kind)} ({items.length})</h2>
+                        <ul class="mw-disambig-list">
+                          <For each={items}>
+                            {(entry) => (
+                              <li>
+                                <a href={`/wiki/${encodeURIComponent(entry.slug)}`}>
+                                  <strong>{entry.title}</strong>
+                                </a>
+                                <Show when={entry.relation_label || entry.summary}>
+                                  <span> — {entry.relation_label || entry.summary}</span>
+                                </Show>
+                                <Show when={entry.node_key}>
+                                  {(nk) => (
+                                    <span style={{ "margin-left": "0.45rem", "font-size": "0.82em" }}>
+                                      (<a href={`/explore?focus=${encodeURIComponent(nk())}`}>graph</a>)
+                                    </span>
+                                  )}
+                                </Show>
+                              </li>
+                            )}
+                          </For>
+                        </ul>
+                      </section>
+                    )}
+                  </For>
+                </div>
+              </Show>
+
               <div class="mw-parser-output" innerHTML={p()!.rendered_html || ""} />
+
+              <Show when={isDisambig()}>
+                <div class="ambox ambox-disambig">
+                  <DisambiguationIcon class="h-5 w-5 shrink-0" />
+                  <div>
+                    <strong>This disambiguation page lists articles associated with the title &ldquo;{disambigTerm()}&rdquo;.</strong>
+                    <p style={{ margin: "0.2rem 0 0", "font-size": "0.88em", color: "var(--color-subtle)" }}>
+                      If an internal link led you here, you may wish to change the link to point directly to the intended article.{" "}
+                      <a href="/disambiguation">Browse all disambiguation pages</a>
+                    </p>
+                  </div>
+                </div>
+              </Show>
 
               <div class="mw-parser-output">
                 <h2 id="version-notes">Version Notes ({(effectiveData()?.claims || []).length})</h2>
@@ -594,6 +818,14 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
                   <button type="button" class="mw-tool-btn" onClick={() => insertMarkup("[[", "]]", "Topic_Name")}>[[Link]]</button>
                   <button type="button" class="mw-tool-btn" onClick={() => insertMarkup("```\n", "\n```", "// code")}>Code</button>
                   <span style={{ flex: "1" }} />
+                  <label style={{ display: "inline-flex", "align-items": "center", gap: "0.35rem", "font-size": "0.78rem", color: "var(--color-subtle)", cursor: "pointer", padding: "0 0.4rem" }}>
+                    <input
+                      type="checkbox"
+                      checked={editIsDisambiguation()}
+                      onChange={(e) => setEditIsDisambiguation(e.currentTarget.checked)}
+                    />
+                    Disambiguation page
+                  </label>
                   <Show when={enabledFormats().length > 1}>
                     <select
                       class="mw-select"
@@ -720,8 +952,8 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
                           <Show when={r.agent_harness}> <span class="hybrid-badge hybrid-badge-neutral">harness {r.agent_harness}</span></Show>
                           <Show when={r.agent_model}> <span class="hybrid-badge hybrid-badge-neutral">agent {r.agent_model}</span></Show>
                         </span>
-                        <span class={r.size_delta >= 0 ? "mw-plusminus-pos" : "mw-plusminus-neg"}>
-                          ({r.size_delta >= 0 ? `+${r.size_delta}` : r.size_delta})
+                        <span class={Number(r.size_delta ?? 0) >= 0 ? "mw-plusminus-pos" : "mw-plusminus-neg"}>
+                          ({Number(r.size_delta ?? 0) >= 0 ? `+${Number(r.size_delta ?? 0)}` : Number(r.size_delta ?? 0)})
                         </span>
                         <em>{r.summary || "(no summary)"}</em>
                       </li>

@@ -1,17 +1,18 @@
 import { Meta, Script, Title } from "@solidjs/meta";
 import { useParams } from "@solidjs/router";
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { CodeBlock, DirectionAwareTabs, HaloBadge } from "@hci-nerdz/cult-ui-solid";
 import { useAuth } from "../components/AppShell";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Card, Skeleton } from "../components/ui/card";
 import { Input, Select, Textarea } from "../components/ui/input";
-import { EditIcon, FocusIcon, LayersIcon, ShieldCheckIcon } from "../components/ui/icons";
-import { badgeVariantForTier, type EgoEdgeItem, type EgoGraphResponse, type SliceTreeResponse } from "../lib/types";
+import { ArrowRightIcon, DisambiguationIcon, EditIcon, FocusIcon, LayersIcon, ShieldCheckIcon } from "../components/ui/icons";
+import { badgeVariantForTier, type DisambiguatedByRef, type DisambiguationEntry, type EgoEdgeItem, type EgoGraphResponse, type SliceTreeResponse } from "../lib/types";
 import { useSiteConfig } from "../lib/site-config-context.tsx";
 import { formatAuthorCredit, parseAuthorCredit, parseKeywords } from "../../core/metadata.ts";
 import type { DocumentFormat } from "../../core/site-config.ts";
+import { friendlyEntityKind, friendlyRelation, insertEditorMarkup } from "../../ui-shared/wiki-helpers.ts";
 
 const FORMAT_LABELS: Record<DocumentFormat, string> = {
   markdown: "Markdown",
@@ -20,20 +21,6 @@ const FORMAT_LABELS: Record<DocumentFormat, string> = {
   asciidoc: "AsciiDoc",
   plaintext: "Plain Text",
 };
-
-const RELATION_LABELS: Record<string, string> = {
-  implements: "Implements",
-  contains: "Includes",
-  configured_by: "Configured by",
-  depends_on: "Depends on",
-  conflicts_with: "Conflicts with",
-  supersedes: "Replaces",
-  documents: "Documented in",
-  observed_in: "Observed in",
-  aliases: "Also known as",
-};
-
-const friendlyRelation = (raw: string) => RELATION_LABELS[raw] || raw.replace(/_/g, " ");
 
 export default function ArticlePage(props: { initialData?: any }) {
   const params = useParams();
@@ -69,8 +56,10 @@ export default function ArticlePage(props: { initialData?: any }) {
   // Edit form
   const [editBody, setEditBody] = createSignal("");
   const [editFormat, setEditFormat] = createSignal<DocumentFormat>("markdown");
+  const [editIsDisambiguation, setEditIsDisambiguation] = createSignal(false);
   const [editSummary, setEditSummary] = createSignal("");
   const [saveMsg, setSaveMsg] = createSignal<string | null>(null);
+  const [disambigFilter, setDisambigFilter] = createSignal("");
   const [metaDesc, setMetaDesc] = createSignal("");
   const [metaAudience, setMetaAudience] = createSignal("");
   const [metaUsage, setMetaUsage] = createSignal("");
@@ -79,6 +68,8 @@ export default function ArticlePage(props: { initialData?: any }) {
   const [metaDocType, setMetaDocType] = createSignal("");
   const [metaKeywords, setMetaKeywords] = createSignal("");
   const [metaCanonicalDocs, setMetaCanonicalDocs] = createSignal("");
+
+  let textareaRef: HTMLTextAreaElement | undefined;
 
   // Add claim form
   const [claimText, setClaimText] = createSignal("");
@@ -89,6 +80,7 @@ export default function ArticlePage(props: { initialData?: any }) {
 
   const syncFormFromData = (d: any) => {
     setEditBody(d.page.raw_content || "");
+    setEditIsDisambiguation(Boolean(d.page.is_disambiguation));
     const m = d.metadata || d.page?.metadata || {};
     setMetaDesc(m.description || "");
     setMetaAudience(m.audience || "");
@@ -107,13 +99,31 @@ export default function ArticlePage(props: { initialData?: any }) {
     const needsSkeleton = effectiveData()?.page?.slug !== slug;
     if (needsSkeleton) setLoading(true);
     setError(null);
-    setActiveTab(0);
     setSaveMsg(null);
+    setDisambigFilter("");
+    const wantsEdit =
+      typeof window !== "undefined" && new URLSearchParams(window.location.search).get("edit") === "1";
+    setActiveTab(wantsEdit ? 1 : 0);
     try {
       const res = await fetch(`/api/v1/pages/${encodeURIComponent(slug)}`);
       if (!res.ok) {
-        setError(res.status === 404 ? `Article "${slug}" does not exist yet.` : "Failed to load article.");
-        setData(null);
+        if (res.status === 404 && wantsEdit && user()) {
+          const title = slug.replace(/_/g, " ");
+          setData({
+            page: { slug, title, raw_content: "## Overview\n\n", rendered_html: "", categories: [], toc: [], is_disambiguation: false },
+            ego: null,
+            claims: [],
+            disambiguation: null,
+            disambiguatedBy: [],
+          });
+          setEditBody("## Overview\n\n");
+          setEditIsDisambiguation(/_\(disambiguation\)$/i.test(slug));
+          setError(null);
+          setActiveTab(1);
+        } else {
+          setError(res.status === 404 ? `Article "${slug.replace(/_/g, " ")}" does not exist yet.` : "Failed to load article.");
+          setData(null);
+        }
       } else {
         const d = await res.json();
         setData(d);
@@ -143,8 +153,10 @@ export default function ArticlePage(props: { initialData?: any }) {
       const existing = effectiveData();
       if (existing?.page?.slug === slug) {
         setError(null);
-        setActiveTab(0);
+        const wantsEdit = new URLSearchParams(window.location.search).get("edit") === "1";
+        setActiveTab(wantsEdit ? 1 : 0);
         setSaveMsg(null);
+        setDisambigFilter("");
         syncFormFromData(existing);
         return;
       }
@@ -186,6 +198,7 @@ export default function ArticlePage(props: { initialData?: any }) {
         title: effectiveData()?.page?.title || slug.replace(/_/g, " "),
         content: editBody(),
         contentModel: chosenFormat,
+        isDisambiguation: editIsDisambiguation(),
         summary: editSummary() || "Web edit",
         metadata: {
           description: metaDesc(),
@@ -242,6 +255,30 @@ export default function ArticlePage(props: { initialData?: any }) {
 
   const ego = (): EgoGraphResponse | null => effectiveData()?.ego ?? null;
   const aliases = (): string[] => (ego()?.focus?.metadata?.aliases as string[]) ?? [];
+  const isDisambig = () => Boolean(effectiveData()?.page?.is_disambiguation);
+  const disambigEntries = (): DisambiguationEntry[] => effectiveData()?.disambiguation?.entries ?? [];
+  const disambigTerm = (): string => effectiveData()?.disambiguation?.term || (effectiveData()?.page?.title || "").replace(/\s*\(disambiguation\)$/i, "");
+  const disambiguatedBy = (): DisambiguatedByRef[] => effectiveData()?.disambiguatedBy ?? [];
+  const filteredDisambigGroups = createMemo<Array<[string, DisambiguationEntry[]]>>(() => {
+    const q = disambigFilter().trim().toLowerCase();
+    const entries = !q
+      ? disambigEntries()
+      : disambigEntries().filter(
+          (e) =>
+            e.title.toLowerCase().includes(q) ||
+            e.summary.toLowerCase().includes(q) ||
+            e.entity_kind.toLowerCase().includes(q) ||
+            e.relation_label.toLowerCase().includes(q)
+        );
+    const grouped: Record<string, DisambiguationEntry[]> = {};
+    for (const entry of entries) {
+      const k = (entry.entity_kind || "article").trim().toLowerCase();
+      grouped[k] = grouped[k] ?? [];
+      grouped[k].push(entry);
+    }
+    return Object.entries(grouped);
+  });
+  const missingTitle = () => (params.slug || "New_Page").replace(/_/g, " ");
 
   return (
     <div class="mswiki-container py-8">
@@ -274,8 +311,8 @@ export default function ArticlePage(props: { initialData?: any }) {
                   "@context": "https://schema.org",
                   "@graph": [
                     {
-                      "@type": "TechArticle",
-                      headline: p().title,
+                      "@type": p().is_disambiguation ? "CollectionPage" : "TechArticle",
+                      ...(p().is_disambiguation ? { name: p().title } : { headline: p().title }),
                       description: desc(),
                       dateCreated: p().orig_created_at || p().created_at || undefined,
                       dateModified: p().updated_at || undefined,
@@ -302,23 +339,36 @@ export default function ArticlePage(props: { initialData?: any }) {
       <Show when={!loading() && error()}>
         <Card class="p-8 text-center space-y-4">
           <h1 class="text-2xl font-bold">{error()}</h1>
-          <p class="text-sm text-[var(--ink-secondary)]">Want to author this entry?</p>
-          <Show when={user()} fallback={<Button onClick={() => openAuthModal("login")}>Sign in to create</Button>}>
-            <Button
-              onClick={() => {
-                setData({
-                  page: { title: (params.slug || "New_Page").replace(/_/g, " "), raw_content: `## Overview\n\n`, rendered_html: "", categories: [], toc: [] },
-                  ego: null,
-                  claims: [],
-                });
-                setEditBody("## Overview\n\n");
-                setError(null);
-                setActiveTab(1);
-              }}
-            >
-              <EditIcon /> Create page
-            </Button>
-          </Show>
+          <p class="text-sm text-[var(--ink-secondary)]">Want to author this entry or search for similarly named topics?</p>
+          <div class="flex flex-wrap justify-center gap-2">
+            <Show when={user()} fallback={<Button onClick={() => openAuthModal("login")}>Sign in to create</Button>}>
+              <Button
+                onClick={() => {
+                  setData({
+                    page: { slug: params.slug || "New_Page", title: missingTitle(), raw_content: `## Overview\n\n`, rendered_html: "", categories: [], toc: [], is_disambiguation: false },
+                    ego: null,
+                    claims: [],
+                    disambiguation: null,
+                    disambiguatedBy: [],
+                  });
+                  setEditBody("## Overview\n\n");
+                  setEditIsDisambiguation(/_\(disambiguation\)$/i.test(params.slug || ""));
+                  setError(null);
+                  setActiveTab(1);
+                }}
+              >
+                <EditIcon /> Create page
+              </Button>
+            </Show>
+            <a href={`/disambiguation/${encodeURIComponent(missingTitle())}`} class="no-underline">
+              <Button variant="outline">
+                <DisambiguationIcon class="h-4 w-4" /> Search &amp; disambiguate &ldquo;{missingTitle()}&rdquo;
+              </Button>
+            </a>
+            <a href="/explore" class="no-underline">
+              <Button variant="ghost">Browse Article Explorer</Button>
+            </a>
+          </div>
         </Card>
       </Show>
 
@@ -412,7 +462,12 @@ export default function ArticlePage(props: { initialData?: any }) {
               <div class="space-y-2.5 border-b border-[var(--border-subtle)] pb-5">
                 <div class="flex min-h-[22px] flex-wrap items-center gap-2">
                   <Show when={isReady()} fallback={<Skeleton class="h-[22px] w-24 rounded-full" />}>
-                    <Show when={ego()?.focus}>
+                    <Show when={isDisambig()}>
+                      <Badge variant="default" class="inline-flex items-center gap-1">
+                        <DisambiguationIcon class="h-3 w-3" /> Disambiguation
+                      </Badge>
+                    </Show>
+                    <Show when={!isDisambig() && ego()?.focus}>
                       {(f) => <Badge variant="default">{f().entity_kind.replace(/_/g, " ")}</Badge>}
                     </Show>
                   </Show>
@@ -462,6 +517,20 @@ export default function ArticlePage(props: { initialData?: any }) {
                     <For each={aliases()}>{(a) => <Badge variant="outline">{a}</Badge>}</For>
                   </div>
                 </Show>
+                <Show when={isReady() && !isDisambig() && disambiguatedBy().length > 0}>
+                  <div class="gw-hatnote">
+                    For other uses, see{" "}
+                    <For each={disambiguatedBy()}>
+                      {(ref, idx) => (
+                        <>
+                          <Show when={idx() > 0}>, </Show>
+                          <a href={`/wiki/${encodeURIComponent(ref.slug)}`}>{ref.title}</a>
+                        </>
+                      )}
+                    </For>
+                    .
+                  </div>
+                </Show>
               </div>
 
               <DirectionAwareTabs
@@ -485,23 +554,140 @@ export default function ArticlePage(props: { initialData?: any }) {
                             </div>
                           }
                         >
+                          <Show when={isDisambig() && disambigEntries().length > 0}>
+                            <div class="space-y-4">
+                              <Show when={disambigEntries().length > 4}>
+                                <Input
+                                  type="search"
+                                  value={disambigFilter()}
+                                  onInput={(e) => setDisambigFilter(e.currentTarget.value)}
+                                  placeholder={`Filter "${disambigTerm()}" meanings…`}
+                                  aria-label="Filter disambiguation meanings"
+                                />
+                              </Show>
+                              <For each={filteredDisambigGroups()}>
+                                {([kind, items]) => (
+                                  <section class="space-y-2.5">
+                                    <div class="flex items-center gap-2">
+                                      <h2 class="text-base font-semibold text-[var(--ink-primary)]">{friendlyEntityKind(kind)}</h2>
+                                      <Badge variant="outline">{items.length}</Badge>
+                                    </div>
+                                    <div class="grid gap-3">
+                                      <For each={items}>
+                                        {(entry) => (
+                                          <Card class="p-4 flex flex-col gap-2 hover:border-[var(--accent-primary)] transition-colors">
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                              <a
+                                                href={`/wiki/${encodeURIComponent(entry.slug)}`}
+                                                class="text-sm font-semibold text-[var(--accent-primary)] no-underline hover:underline"
+                                              >
+                                                {entry.title}
+                                              </a>
+                                              <Badge variant="outline">{friendlyEntityKind(entry.entity_kind)}</Badge>
+                                            </div>
+                                            <p class="text-xs leading-relaxed text-[var(--ink-secondary)]">
+                                              {entry.relation_label || entry.summary}
+                                            </p>
+                                            <div class="flex flex-wrap items-center gap-4 text-xs">
+                                              <a
+                                                href={`/wiki/${encodeURIComponent(entry.slug)}`}
+                                                class="inline-flex items-center gap-1 font-medium text-[var(--accent-primary)] no-underline hover:underline"
+                                              >
+                                                Open article <ArrowRightIcon class="h-3.5 w-3.5" />
+                                              </a>
+                                              <Show when={entry.node_key}>
+                                                {(nk) => (
+                                                  <a
+                                                    href={`/explore?focus=${encodeURIComponent(nk())}`}
+                                                    class="inline-flex items-center gap-1 text-[var(--ink-muted)] hover:text-[var(--accent-primary)] no-underline hover:underline"
+                                                  >
+                                                    <FocusIcon class="h-3 w-3" /> Explore graph
+                                                  </a>
+                                                )}
+                                              </Show>
+                                            </div>
+                                          </Card>
+                                        )}
+                                      </For>
+                                    </div>
+                                  </section>
+                                )}
+                              </For>
+                            </div>
+                          </Show>
+
                           <div class="wiki-prose" innerHTML={p()!.rendered_html || ""} />
+
+                          <Show when={isDisambig()}>
+                            <div class="gw-disambig-notice">
+                              <DisambiguationIcon class="h-5 w-5 shrink-0 text-[var(--accent-primary)] mt-0.5" />
+                              <div class="space-y-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                                <p class="m-0">
+                                  <strong class="text-[var(--ink-primary)]">
+                                    This disambiguation page lists articles associated with the title &ldquo;{disambigTerm()}&rdquo;.
+                                  </strong>
+                                </p>
+                                <p class="m-0">
+                                  If an internal link led you here, consider updating it to point directly to the intended article.{" "}
+                                  <a href="/disambiguation" class="text-[var(--accent-primary)] hover:underline">
+                                    Browse all disambiguation pages
+                                  </a>
+                                </p>
+                              </div>
+                            </div>
+                          </Show>
+
+                          <Show when={(p()!.categories || []).length > 0}>
+                            <div class="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-subtle)] pt-4 text-xs">
+                              <span class="font-semibold text-[var(--ink-secondary)]">Categories:</span>
+                              <For each={p()!.categories}>
+                                {(cat: string) => (
+                                  <a
+                                    href={cat.toLowerCase() === "disambiguation" ? "/disambiguation" : "/explore"}
+                                    class="rounded-[var(--radius-pill)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-2.5 py-0.5 text-[0.72rem] text-[var(--ink-secondary)] no-underline hover:border-[var(--accent-primary)] hover:text-[var(--accent-primary)]"
+                                  >
+                                    {cat}
+                                  </a>
+                                )}
+                              </For>
+                            </div>
+                          </Show>
+
+                          <div class="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)]/60 px-3.5 py-2.5 text-xs text-[var(--ink-secondary)]">
+                            <div>
+                              <strong class="text-[var(--ink-primary)]">Article info:</strong>{" "}
+                              Rev #{effectiveHistory()[0]?.id ?? 0}
+                              <Show when={effectiveHistory()[0]?.created_at}>
+                                <span> &middot; Updated {String(effectiveHistory()[0].created_at).slice(0, 16).replace("T", " ")} UTC</span>
+                              </Show>
+                              <Show when={effectiveHistory()[0]?.author_name}>
+                                <span> by <strong class="text-[var(--ink-primary)]">{effectiveHistory()[0].author_name}</strong></span>
+                              </Show>
+                            </div>
+                            <Show when={ego()?.focus}>
+                              {(f) => (
+                                <a href={`/explore?focus=${encodeURIComponent(f().node_key)}`} class="font-medium text-[var(--accent-primary)] hover:underline">
+                                  Explore connections &rarr;
+                                </a>
+                              )}
+                            </Show>
+                          </div>
                         </Show>
 
-                        {/* Build-Scoped Claim Provenance */}
+                        {/* Version Notes */}
                         <section class="border-t border-[var(--border-subtle)] pt-6 space-y-4">
                           <div class="flex items-center justify-between gap-2">
                             <h2 class="text-lg font-semibold inline-flex items-center gap-2">
                               <ShieldCheckIcon class="h-4 w-4 text-[var(--accent-verified)]" />
-                              Build-Scoped Claim Provenance
+                              Version Notes
                             </h2>
-                            <Badge variant="outline">{(effectiveData()?.claims || []).length} claims</Badge>
+                            <Badge variant="outline">{(effectiveData()?.claims || []).length} notes</Badge>
                           </div>
 
                           <div class="space-y-3">
                             <For
                               each={effectiveData()?.claims || []}
-                              fallback={<p class="text-xs text-[var(--ink-muted)]">No build-scoped claims recorded for this entity yet.</p>}
+                              fallback={<p class="text-xs text-[var(--ink-muted)]">No version notes recorded for this article yet.</p>}
                             >
                               {(c: any) => (
                                 <Card class="p-4 space-y-2">
@@ -514,7 +700,7 @@ export default function ArticlePage(props: { initialData?: any }) {
                                   <p class="text-sm text-[var(--ink-primary)]">{c.claim_summary}</p>
                                   <Show when={c.reproducible_snippet}>
                                     <CodeBlock
-                                      code={[{ label: "Verify", code: c.reproducible_snippet, language: "powershell" }]}
+                                      code={[{ label: "Verify", code: c.reproducible_snippet, language: "bash" }]}
                                     />
                                   </Show>
                                   <p class="text-[0.72rem] text-[var(--ink-muted)]">
@@ -526,18 +712,18 @@ export default function ArticlePage(props: { initialData?: any }) {
                           </div>
 
                           <Card class="p-4 space-y-3 bg-[var(--surface-muted)]/50">
-                            <div class="eyebrow">Log a new build-scoped claim</div>
+                            <div class="eyebrow">Add a version note</div>
                             <form onSubmit={submitClaim} class="space-y-2.5">
                               <Input
                                 required
-                                placeholder="Concise technical observation..."
+                                placeholder="Concise observation..."
                                 value={claimText()}
                                 onInput={(e) => setClaimText(e.currentTarget.value)}
                               />
                               <div class="grid gap-2 sm:grid-cols-2">
                                 <Input
                                   required
-                                  placeholder="Scope (e.g., win11-26100.2894)"
+                                  placeholder="Scope (e.g., v1.0 or Survey-2026)"
                                   value={claimScope()}
                                   onInput={(e) => setClaimScope(e.currentTarget.value)}
                                 />
@@ -550,13 +736,13 @@ export default function ArticlePage(props: { initialData?: any }) {
                                 </Select>
                               </div>
                               <Input
-                                placeholder="Optional reproducible PowerShell / CLI snippet"
+                                placeholder="Optional reproducible command or reference snippet"
                                 value={claimSnippet()}
                                 onInput={(e) => setClaimSnippet(e.currentTarget.value)}
                               />
                               <div class="flex items-center justify-between gap-2">
                                 <Button type="submit" size="sm" variant="verified">
-                                  Record claim
+                                  Record note
                                 </Button>
                                 <Show when={claimMsg()}>
                                   <span class="text-xs text-[var(--ink-secondary)]">{claimMsg()}</span>
@@ -602,8 +788,41 @@ export default function ArticlePage(props: { initialData?: any }) {
                             </button>
                           </div>
                         </Show>
+                        <div class="flex flex-wrap items-center gap-1 rounded-t-[var(--radius-control)] border border-b-0 border-[var(--border-subtle)] bg-[var(--surface-muted)] p-1.5" role="toolbar" aria-label="Formatting toolbar">
+                          <For
+                            each={[
+                              { label: "B", title: "Bold", fn: () => insertEditorMarkup(textareaRef, editBody(), setEditBody, "**", "**", "bold text") },
+                              { label: "I", title: "Italic", fn: () => insertEditorMarkup(textareaRef, editBody(), setEditBody, "*", "*", "italic text") },
+                              { label: "H2", title: "Heading 2", fn: () => insertEditorMarkup(textareaRef, editBody(), setEditBody, "\n## ", "\n", "Section") },
+                              { label: "H3", title: "Heading 3", fn: () => insertEditorMarkup(textareaRef, editBody(), setEditBody, "\n### ", "\n", "Subsection") },
+                              { label: "[[Link]]", title: "Internal link", fn: () => insertEditorMarkup(textareaRef, editBody(), setEditBody, "[[", "]]", "Topic_Name") },
+                              { label: "Code", title: "Code block", fn: () => insertEditorMarkup(textareaRef, editBody(), setEditBody, "```\n", "\n```", "// code") },
+                            ]}
+                          >
+                            {(tool) => (
+                              <button
+                                type="button"
+                                title={tool.title}
+                                onClick={tool.fn}
+                                class="h-7 cursor-pointer rounded-[calc(var(--radius-control)-2px)] border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+                              >
+                                {tool.label}
+                              </button>
+                            )}
+                          </For>
+                          <span class="flex-1" />
+                          <label class="inline-flex items-center gap-1.5 px-2 text-xs text-[var(--ink-secondary)] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={editIsDisambiguation()}
+                              onChange={(e) => setEditIsDisambiguation(e.currentTarget.checked)}
+                            />
+                            Disambiguation page
+                          </label>
+                        </div>
                         <Textarea
-                          class="font-mono text-xs min-h-[22rem]"
+                          ref={textareaRef}
+                          class="font-mono text-xs min-h-[22rem] rounded-t-none"
                           value={editBody()}
                           onInput={(e) => setEditBody(e.currentTarget.value)}
                         />
@@ -667,7 +886,9 @@ export default function ArticlePage(props: { initialData?: any }) {
                                     <Show when={r.agent_model}><span class="ml-1 text-[0.68rem] text-[var(--ink-muted)]">agent {r.agent_model}</span></Show>
                                   </td>
                                   <td class="p-2.5">{r.summary}</td>
-                                  <td class="p-2.5 font-mono">{r.size_delta >= 0 ? `+${r.size_delta}` : r.size_delta}</td>
+                                  <td class={`p-2.5 font-mono font-medium ${Number(r.size_delta ?? 0) >= 0 ? "text-[var(--accent-verified)]" : "text-[var(--accent-danger)]"}`}>
+                                    {Number(r.size_delta ?? 0) >= 0 ? `+${Number(r.size_delta ?? 0)}` : Number(r.size_delta ?? 0)}
+                                  </td>
                                   <td class="p-2.5 text-[var(--ink-muted)]">{String(r.created_at).slice(0, 16).replace("T", " ")}</td>
                                 </tr>
                               )}

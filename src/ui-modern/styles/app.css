@@ -452,6 +452,59 @@
   .cmk-checklist { list-style: none; padding-left: 0.25rem; }
   .cmk-badge { display: inline-flex; align-items: center; padding: 0.08rem 0.45rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: var(--accent-primary-soft); color: var(--ink-primary); border: 1px solid var(--border-subtle); }
   .cmk-mention { font-weight: 600; color: var(--accent-primary); }
+
+  /* Disambiguation & Hatnotes */
+  .gw-hatnote,
+  .wiki-prose .wiki-hatnote {
+    font-style: italic;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--ink-secondary);
+    padding: 0.35rem 0.75rem;
+    margin: 0.4rem 0 0.75rem;
+    border-left: 2px solid var(--border-strong);
+    background-color: var(--surface-muted);
+    border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  }
+
+  .gw-hatnote a,
+  .wiki-prose .wiki-hatnote a {
+    color: var(--accent-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .gw-disambig-notice,
+  .wiki-prose .wiki-callout-disambig {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-subtle);
+    border-left: 3px solid var(--accent-primary);
+    background-color: var(--surface-muted);
+  }
+}
+
+/* Shared Reading Preferences synced with Classic */
+html[data-font-size="0"] .wiki-prose {
+  font-size: 0.875rem;
+  line-height: 1.57;
+}
+
+html[data-font-size="2"] .wiki-prose {
+  font-size: 1.1rem;
+  line-height: 1.72;
+}
+
+html[data-content-width="wide"] .mswiki-container {
+  max-width: 100%;
+}
+
+html[data-sticky-tables="off"] .wiki-prose thead th {
+  position: static;
 }
 
 /* Smooth ease-out View Transition for Modern <-> Classic interface switcher */

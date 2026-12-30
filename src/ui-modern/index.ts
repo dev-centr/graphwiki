@@ -1,5 +1,7 @@
 export { AppShell, useAuth } from "./components/AppShell.tsx";
 export { AuthProvider } from "../ui-shared/auth-context.tsx";
+export { ReadingPrefsProvider, useReadingPrefs } from "../ui-shared/reading-prefs.tsx";
+export type { ColorPref, FontSizePref, ReadingPrefsContextValue, WidthPref } from "../ui-shared/reading-prefs.tsx";
 export { SiteConfigProvider, useSiteConfig } from "./lib/site-config-context.tsx";
 export { BrandMark } from "./components/ui/brand-mark.tsx";
 export { Badge, badgeVariants } from "./components/ui/badge.tsx";
@@ -12,6 +14,7 @@ export { default as AboutPage } from "./routes/About.tsx";
 export { default as AdminPage } from "./routes/Admin.tsx";
 export { default as ExplorePage } from "./routes/Explore.tsx";
 export { default as ArticlePage } from "./routes/Article.tsx";
+export { default as DisambiguationPage } from "./routes/Disambiguation.tsx";
 export { default as FederationPage } from "./routes/Federation.tsx";
 export { FederationAdminWorkbench } from "./components/FederationAdminWorkbench.tsx";
 export { BackupAdminWorkbench } from "./components/BackupAdminWorkbench.tsx";

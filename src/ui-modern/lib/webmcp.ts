@@ -33,6 +33,7 @@ export function registerMsWikiWebMcp(navigate: (to: string) => void): void {
           { path: "/", label: "Compendium Home" },
           { path: "/about", label: "How it works" },
           { path: "/explore", label: "Article Explorer" },
+          { path: "/disambiguation", label: "Disambiguation Index" },
           { path: "/federation", label: "Wiki Federation" },
           { path: "/.well-known/wiki-federation.json", label: "Federation Protocol v1.1 Descriptor" },
           { path: "/api/v1/federation/uuid-map", label: "Public UUID Map (ETag)" },
@@ -80,6 +81,20 @@ export function registerMsWikiWebMcp(navigate: (to: string) => void): void {
       execute: async (args) => {
         const q = String(args.q || "");
         const res = await fetch(`/api/v1/search?q=${encodeURIComponent(q)}`);
+        return res.json();
+      },
+    },
+    {
+      name: "disambiguate_term",
+      description: "Look up an explicit disambiguation page or resolve matching candidate articles for an ambiguous term.",
+      inputSchema: {
+        type: "object",
+        properties: { term: { type: "string", description: "Ambiguous title or search term (e.g., Whale)" } },
+        required: ["term"],
+      },
+      execute: async (args) => {
+        const term = String(args.term || "");
+        const res = await fetch(`/api/v1/disambiguation/${encodeURIComponent(term)}`);
         return res.json();
       },
     },

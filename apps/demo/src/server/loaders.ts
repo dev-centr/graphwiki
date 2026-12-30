@@ -5,7 +5,14 @@ import {
   FederationService,
   GraphRepository,
   getArticleOfTheDay,
+  getDisambiguatedByForPage,
+  getDisambiguationEntriesForPage,
+  groupEntriesByKind,
+  isPageDisambiguation,
+  listDisambiguationPages,
   renderWikiMarkup,
+  resolveDisambiguationTerm,
+  stripDisambiguationSuffix,
 } from "@dev-centr/graphwiki";
 import { getDemoDb } from "./db.ts";
 
@@ -29,6 +36,7 @@ export async function loadOverviewServer() {
         `SELECT p.slug, p.title, p.summary, p.categories_json, gn.node_key, gn.entity_kind
          FROM graph_nodes gn JOIN pages p ON p.id = gn.page_id
          WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0
+           AND COALESCE(p.is_disambiguation, 0) = 0 AND gn.entity_kind != 'disambiguation'
          ORDER BY gn.entry_point_tier DESC, p.title ASC LIMIT 12`
       )
       .all() as any[]
@@ -79,12 +87,15 @@ export async function loadArticleServer(slug: string) {
   const claims = node ? graph.listClaims({ nodeId: node.id, pageId: Number(page.id) }) : [];
   const revisions = db
     .prepare(
-      "SELECT id, summary, author_name, source_kind, size_bytes, created_at FROM revisions WHERE page_id = ? ORDER BY id DESC LIMIT 50"
+      "SELECT id, summary, author_name, source_kind, agent_harness, agent_model, size_bytes, size_delta, created_at FROM revisions WHERE page_id = ? ORDER BY id DESC LIMIT 50"
     )
     .all(page.id) as any[];
   const uuid = fed.ensurePageIdentity(Number(page.id), String(page.slug)).pageUuid;
   const slices = graph.listSlices();
   const defaultSliceSlug = slices[0]?.slug || "overview";
+  const categories = JSON.parse(page.categories_json || "[]") as string[];
+  const isDisambig = isPageDisambiguation(page, node, categories);
+  const disambigEntries = isDisambig ? getDisambiguationEntriesForPage(db, Number(page.id), raw) : [];
 
   return {
     page: {
@@ -94,9 +105,10 @@ export async function loadArticleServer(slug: string) {
       title: String(page.title),
       summary: String(page.summary || ""),
       content_model: String(page.content_model || "markdown"),
+      is_disambiguation: isDisambig,
       rendered_html: rendered.html,
       toc: rendered.toc,
-      categories: JSON.parse(page.categories_json || "[]"),
+      categories,
       raw_content: raw,
       latest_author: String(rev?.author_name ?? "GraphWiki Seed"),
       updated_at: String(page.updated_at || ""),
@@ -108,7 +120,22 @@ export async function loadArticleServer(slug: string) {
     slices,
     initialSliceSlug: defaultSliceSlug,
     initialSlice: graph.getSliceTree(defaultSliceSlug),
+    disambiguation: isDisambig
+      ? {
+          term: stripDisambiguationSuffix(String(page.title)),
+          entries: disambigEntries,
+          groupedByKind: groupEntriesByKind(disambigEntries),
+        }
+      : null,
+    disambiguatedBy: !isDisambig ? getDisambiguatedByForPage(db, Number(page.id), String(page.slug)) : [],
   };
+}
+
+export async function loadDisambiguationServer(term?: string) {
+  const db = getDemoDb();
+  const clean = (term || "").trim();
+  if (clean) return resolveDisambiguationTerm(db, clean);
+  return { pages: listDisambiguationPages(db) };
 }
 
 export async function loadExploreServer(focus = "") {
@@ -157,6 +184,7 @@ export async function loadShellServer() {
         `SELECT p.slug, p.title, p.categories_json
          FROM graph_nodes gn JOIN pages p ON p.id = gn.page_id
          WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0
+           AND COALESCE(p.is_disambiguation, 0) = 0 AND gn.entity_kind != 'disambiguation'
          ORDER BY gn.entry_point_tier DESC, p.title ASC LIMIT 12`
       )
       .all() as any[]

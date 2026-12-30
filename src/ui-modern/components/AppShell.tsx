@@ -4,6 +4,8 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 import type { WikiSiteConfig } from "../../core/site-config.ts";
 import { AuthProvider, useAuth } from "../../ui-shared/auth-context.tsx";
+import { ReadingPrefsProvider, useReadingPrefs } from "../../ui-shared/reading-prefs.tsx";
+import { resolveSearchNavigation } from "../../ui-shared/wiki-helpers.ts";
 import { SiteConfigProvider, useSiteConfig } from "../lib/site-config-context.tsx";
 import { registerMsWikiWebMcp } from "../lib/webmcp.ts";
 import { Badge } from "./ui/badge.tsx";
@@ -16,7 +18,9 @@ import {
   GraphIcon,
   MenuIcon,
   MoonIcon,
+  PlusIcon,
   SearchIcon,
+  SlidersIcon,
   SunIcon,
   TerminalIcon,
 } from "./ui/icons.tsx";
@@ -31,8 +35,20 @@ function AppShellInner(props: {
   const location = useLocation();
   const { config, demoMode, isDemoAdmin, demoHandle, hasDemoOverlay, refreshConfig, setPreviewUi, applyLocalConfigState } = useSiteConfig();
   const { user, hasUsers, unreadCount, openAuthModal, exitDemoAdmin, logout } = useAuth();
+  const {
+    fontSize,
+    setFontSize,
+    widthPref,
+    setWidthPref,
+    colorPref,
+    setColorPref,
+    isDark,
+    toggleQuickDark,
+    stickyTables,
+    setStickyTables,
+  } = useReadingPrefs();
 
-  const [dark, setDark] = createSignal(false);
+  const [prefsOpen, setPrefsOpen] = createSignal(false);
   const [relatedWikis, setRelatedWikis] = createSignal<Array<{ slug: string; display_name: string; base_url: string; prefix: string }> | null>(null);
   const effectiveRelatedWikis = () => relatedWikis() ?? props.initialRelatedWikis ?? [];
 
@@ -116,6 +132,7 @@ function AppShellInner(props: {
     () => location.pathname,
     () => {
       setMenuOpen(false);
+      setPrefsOpen(false);
     }
   );
 
@@ -141,7 +158,6 @@ function AppShellInner(props: {
 
   onSettled(() => {
     if (typeof document !== "undefined") {
-      setDark(document.documentElement.classList.contains("dark"));
       registerMsWikiWebMcp((to) => navigate(to));
       const onKey = (e: KeyboardEvent) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -149,6 +165,7 @@ function AppShellInner(props: {
           setSearchOpen(true);
         } else if (e.key === "Escape") {
           setMenuOpen(false);
+          setPrefsOpen(false);
         }
       };
       window.addEventListener("keydown", onKey);
@@ -176,17 +193,25 @@ function AppShellInner(props: {
   });
 
   const toggleTheme = () => {
-    const next = !dark();
-    setDark(next);
-    if (typeof document !== "undefined") {
-      document.documentElement.classList.toggle("dark", next);
+    toggleQuickDark();
+    void refreshConfig();
+  };
+
+  const handleQuickSearchSubmit = async (e: Event) => {
+    e.preventDefault();
+    const q = searchQuery().trim();
+    if (!q) return;
+    let results = searchResults();
+    if (results.length === 0) {
       try {
-        localStorage.setItem("graphwiki-theme", next ? "dark" : "light");
+        const res = await fetch(`/api/v1/search?q=${encodeURIComponent(q)}`);
+        if (res.ok) results = (await res.json()).results || [];
       } catch {
         // ignore
       }
-      void refreshConfig();
     }
+    setSearchOpen(false);
+    navigate(resolveSearchNavigation(q, results));
   };
 
   const runSearch = async (q: string) => {
@@ -325,6 +350,21 @@ function AppShellInner(props: {
               </Show>
 
               <div ref={rightOtherRef} class="flex shrink-0 items-center gap-2">
+                <a
+                  href="/wiki/New_Article?edit=1"
+                  onClick={(e) => {
+                    if (!user()) {
+                      e.preventDefault();
+                      openAuthModal(hasUsers() ? "login" : "register");
+                    }
+                  }}
+                  class="no-underline hidden sm:inline-flex"
+                >
+                  <Button size="sm" class="h-8 gap-1 px-2.5 text-xs">
+                    <PlusIcon class="h-3.5 w-3.5" /> New
+                  </Button>
+                </a>
+
                 <Show when={demoMode()}>
                   <div
                     class="gw-ui-switcher hidden md:inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5 text-[0.7rem] font-medium"
@@ -379,8 +419,115 @@ function AppShellInner(props: {
                   </a>
                 </Show>
 
+                <div class="relative">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setPrefsOpen((o) => !o);
+                    }}
+                    aria-label="Reading preferences"
+                    aria-expanded={prefsOpen() ? "true" : "false"}
+                    aria-controls="gw-reading-prefs-popover"
+                    title="Reading preferences"
+                  >
+                    <SlidersIcon />
+                  </Button>
+
+                  <Show when={prefsOpen()}>
+                    <div class="fixed inset-0 z-40" onClick={() => setPrefsOpen(false)} aria-hidden="true" />
+                    <div
+                      id="gw-reading-prefs-popover"
+                      role="dialog"
+                      aria-label="Reading preferences"
+                      class="absolute right-0 top-[2.6rem] z-50 w-64 rounded-[var(--radius-card)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-4 shadow-[var(--shadow-dialog)] space-y-3.5 text-xs"
+                    >
+                      <div class="eyebrow">Reading Preferences</div>
+
+                      <div class="space-y-1.5">
+                        <div class="font-medium text-[var(--ink-secondary)]">Text size</div>
+                        <div class="grid grid-cols-3 gap-1 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5">
+                          <For each={[{ v: "0" as const, l: "Small" }, { v: "1" as const, l: "Standard" }, { v: "2" as const, l: "Large" }]}>
+                            {(opt) => (
+                              <button
+                                type="button"
+                                aria-pressed={fontSize() === opt.v ? "true" : "false"}
+                                onClick={() => setFontSize(opt.v)}
+                                class={`cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-2 py-1 text-[0.72rem] font-medium transition-colors ${
+                                  fontSize() === opt.v
+                                    ? "bg-[var(--surface-elevated)] text-[var(--accent-primary)] shadow-soft-sm"
+                                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                                }`}
+                              >
+                                {opt.l}
+                              </button>
+                            )}
+                          </For>
+                        </div>
+                      </div>
+
+                      <div class="space-y-1.5">
+                        <div class="font-medium text-[var(--ink-secondary)]">Page width</div>
+                        <div class="grid grid-cols-2 gap-1 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5">
+                          <For each={[{ v: "1" as const, l: "Standard" }, { v: "0" as const, l: "Wide" }]}>
+                            {(opt) => (
+                              <button
+                                type="button"
+                                aria-pressed={widthPref() === opt.v ? "true" : "false"}
+                                onClick={() => setWidthPref(opt.v)}
+                                class={`cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-2 py-1 text-[0.72rem] font-medium transition-colors ${
+                                  widthPref() === opt.v
+                                    ? "bg-[var(--surface-elevated)] text-[var(--accent-primary)] shadow-soft-sm"
+                                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                                }`}
+                              >
+                                {opt.l}
+                              </button>
+                            )}
+                          </For>
+                        </div>
+                      </div>
+
+                      <div class="space-y-1.5">
+                        <div class="font-medium text-[var(--ink-secondary)]">Color mode</div>
+                        <div class="grid grid-cols-3 gap-1 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5">
+                          <For each={[{ v: "system" as const, l: "Auto" }, { v: "light" as const, l: "Light" }, { v: "dark" as const, l: "Dark" }]}>
+                            {(opt) => (
+                              <button
+                                type="button"
+                                aria-pressed={colorPref() === opt.v ? "true" : "false"}
+                                onClick={() => {
+                                  setColorPref(opt.v);
+                                  void refreshConfig();
+                                }}
+                                class={`cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-2 py-1 text-[0.72rem] font-medium transition-colors ${
+                                  colorPref() === opt.v
+                                    ? "bg-[var(--surface-elevated)] text-[var(--accent-primary)] shadow-soft-sm"
+                                    : "text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                                }`}
+                              >
+                                {opt.l}
+                              </button>
+                            )}
+                          </For>
+                        </div>
+                      </div>
+
+                      <label class="flex items-center gap-2 pt-1 border-t border-[var(--border-subtle)] text-[var(--ink-secondary)] cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={stickyTables()}
+                          onChange={(e) => setStickyTables(e.currentTarget.checked)}
+                        />
+                        Sticky table headers
+                      </label>
+                    </div>
+                  </Show>
+                </div>
+
                 <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle color theme" title="Toggle light/dark mode">
-                  <Show when={dark()} fallback={<MoonIcon />}>
+                  <Show when={isDark()} fallback={<MoonIcon />}>
                     <SunIcon />
                   </Show>
                 </Button>
@@ -462,6 +609,35 @@ function AppShellInner(props: {
                     )}
                   </For>
                 </div>
+                <Show when={demoMode()}>
+                  <div class="mt-2 border-t border-[var(--border-subtle)] pt-2">
+                    <div class="eyebrow px-3 py-1">Interface</div>
+                    <div class="grid grid-cols-2 gap-1 px-2">
+                      <button
+                        type="button"
+                        aria-pressed="true"
+                        onClick={() => {
+                          setPreviewUi("modern");
+                          setMenuOpen(false);
+                        }}
+                        class="cursor-pointer rounded-[var(--radius-control)] bg-[var(--accent-primary-soft)] px-2 py-1.5 text-xs font-medium text-[var(--accent-primary)]"
+                      >
+                        Modern
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed="false"
+                        onClick={() => {
+                          setPreviewUi("classic");
+                          setMenuOpen(false);
+                        }}
+                        class="cursor-pointer rounded-[var(--radius-control)] bg-[var(--surface-muted)] px-2 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                      >
+                        Classic
+                      </button>
+                    </div>
+                  </div>
+                </Show>
               </div>
             </Show>
           </div>
@@ -482,6 +658,7 @@ function AppShellInner(props: {
               <p class="text-xs leading-relaxed text-[var(--ink-secondary)]">{config().footerDisclaimer}</p>
               <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                 <a href="/about" class="text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">How it works</a>
+                <a href="/disambiguation" class="text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">Disambiguation</a>
                 <a href="/.well-known/wiki-federation.json" class="text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">Federation v1.1 JSON</a>
                 <a href="/feeds/uuid-map.atom" class="text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">UUID Map Atom</a>
                 <a href="/feeds/changes.rss" class="text-[var(--ink-muted)] hover:text-[var(--accent-primary)]">Changes RSS</a>
@@ -500,6 +677,35 @@ function AppShellInner(props: {
                     )}
                   </For>
                 </div>
+                <Show when={demoMode()}>
+                  <div class="mt-2 border-t border-[var(--border-subtle)] pt-2">
+                    <div class="eyebrow px-3 py-1">Interface</div>
+                    <div class="grid grid-cols-2 gap-1 px-2">
+                      <button
+                        type="button"
+                        aria-pressed="true"
+                        onClick={() => {
+                          setPreviewUi("modern");
+                          setMenuOpen(false);
+                        }}
+                        class="cursor-pointer rounded-[var(--radius-control)] bg-[var(--accent-primary-soft)] px-2 py-1.5 text-xs font-medium text-[var(--accent-primary)]"
+                      >
+                        Modern
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed="false"
+                        onClick={() => {
+                          setPreviewUi("classic");
+                          setMenuOpen(false);
+                        }}
+                        class="cursor-pointer rounded-[var(--radius-control)] bg-[var(--surface-muted)] px-2 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                      >
+                        Classic
+                      </button>
+                    </div>
+                  </div>
+                </Show>
               </div>
             </Show>
           </div>
@@ -511,7 +717,7 @@ function AppShellInner(props: {
             <Dialog.Overlay class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs" />
             <div class="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[12vh]">
               <Dialog.Content class="w-full max-w-xl rounded-[var(--radius-panel)] border border-[var(--border-strong)] bg-[var(--surface-elevated)] p-4 shadow-[var(--shadow-dialog)] focus:outline-none focus-visible:outline-none">
-                <div class="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
+                <form onSubmit={(e) => void handleQuickSearchSubmit(e)} class="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-3">
                   <SearchIcon class="h-4 w-4 text-[var(--ink-muted)]" />
                   <input
                     type="search"
@@ -524,11 +730,20 @@ function AppShellInner(props: {
                   <Dialog.CloseButton class="rounded p-1 text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] cursor-pointer" aria-label="Close search">
                     <CloseIcon />
                   </Dialog.CloseButton>
-                </div>
+                </form>
                 <div class="mt-3 max-h-80 overflow-y-auto space-y-1.5 mswiki-scroll-clean">
                   <Show when={searching()}><p class="p-2 text-xs text-[var(--ink-muted)]">Searching…</p></Show>
                   <Show when={!searching() && searchQuery() && searchResults().length === 0}>
-                    <p class="p-2 text-xs text-[var(--ink-muted)]">No matching articles found.</p>
+                    <div class="p-2 text-xs text-[var(--ink-muted)] space-y-1.5">
+                      <p class="m-0">No matching articles found.</p>
+                      <a
+                        href={`/disambiguation/${encodeURIComponent(searchQuery().trim())}`}
+                        onClick={() => setSearchOpen(false)}
+                        class="inline-block font-medium text-[var(--accent-primary)] hover:underline"
+                      >
+                        Look up or create &ldquo;{searchQuery().trim()}&rdquo; &rarr;
+                      </a>
+                    </div>
                   </Show>
                   <For each={searchResults()}>
                     {(item) => (
@@ -539,12 +754,28 @@ function AppShellInner(props: {
                       >
                         <div class="flex items-center justify-between gap-2">
                           <span class="text-sm font-medium text-[var(--ink-primary)]">{item.title}</span>
-                          <Show when={item.entity_kind}><Badge variant="outline">{item.entity_kind}</Badge></Show>
+                          <div class="flex items-center gap-1.5">
+                            <Show when={item.is_disambiguation}>
+                              <Badge variant="default">Disambiguation</Badge>
+                            </Show>
+                            <Show when={item.entity_kind && !item.is_disambiguation}><Badge variant="outline">{item.entity_kind}</Badge></Show>
+                          </div>
                         </div>
                         <p class="mt-0.5 line-clamp-2 text-xs text-[var(--ink-secondary)]">{item.summary}</p>
                       </a>
                     )}
                   </For>
+                  <Show when={!searching() && searchQuery().trim() && searchResults().length >= 2}>
+                    <div class="border-t border-[var(--border-subtle)] pt-2 px-1">
+                      <a
+                        href={`/disambiguation/${encodeURIComponent(searchQuery().trim())}`}
+                        onClick={() => setSearchOpen(false)}
+                        class="block rounded-[var(--radius-control)] px-2.5 py-2 text-xs font-medium text-[var(--accent-primary)] no-underline hover:bg-[var(--accent-primary-soft)]"
+                      >
+                        Disambiguate / view all matches for &ldquo;{searchQuery().trim()}&rdquo; &rarr;
+                      </a>
+                    </div>
+                  </Show>
                 </div>
               </Dialog.Content>
             </div>
@@ -565,9 +796,11 @@ export function AppShell(props: {
   }
   return (
     <SiteConfigProvider initialConfig={props.initialConfig}>
-      <AuthProvider>
-        <AppShellInner initialRelatedWikis={props.initialRelatedWikis}>{props.children}</AppShellInner>
-      </AuthProvider>
+      <ReadingPrefsProvider>
+        <AuthProvider>
+          <AppShellInner initialRelatedWikis={props.initialRelatedWikis}>{props.children}</AppShellInner>
+        </AuthProvider>
+      </ReadingPrefsProvider>
     </SiteConfigProvider>
   );
 }

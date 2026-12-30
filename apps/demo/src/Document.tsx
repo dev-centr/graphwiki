@@ -7,7 +7,7 @@ import ibmPlexMono500Url from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-lat
 import { HydrationScript } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 
-const THEME_BOOT = `(function(){try{var k=localStorage.getItem('graphwiki-theme');var d=k==='dark'||(!k&&window.matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`;
+const THEME_BOOT = `(function(){try{var cp=localStorage.getItem('mw-classic-color');var k=localStorage.getItem('graphwiki-theme');var sys=window.matchMedia('(prefers-color-scheme:dark)').matches;var d=cp==='dark'||(cp==='system'&&sys)||(!cp&&(k==='dark'||(!k&&sys)));var r=document.documentElement;r.classList.toggle('dark',d);var fs=localStorage.getItem('mw-font-size');if(fs==='0'||fs==='1'||fs==='2')r.dataset.fontSize=fs;var w=localStorage.getItem('mw-content-width');r.dataset.contentWidth=w==='0'?'wide':'standard';var st=localStorage.getItem('mw-sticky-tables');r.dataset.stickyTables=st==='off'?'off':'on';}catch(e){}})();`;
 
 export default function Document(props: { children: JSX.Element }) {
   return (

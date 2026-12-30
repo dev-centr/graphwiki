@@ -15,6 +15,7 @@ import { ArrowRightIcon, FeaturedStarIcon, FocusIcon, GlobeIcon, SearchIcon } fr
 import { useSiteConfig } from "../lib/site-config-context.tsx";
 import { AotdRevealCurtain, type AotdRevealCurtainProps } from "../../ui-shared/AotdRevealCurtain.tsx";
 import { HeroWaterRippleBackdrop } from "../../ui-shared/HeroWaterRippleBackdrop.tsx";
+import { resolveSearchNavigation } from "../../ui-shared/wiki-helpers.ts";
 
 function TopicMapBackdrop() {
   return (
@@ -120,15 +121,13 @@ export default function HomePage(props: {
     e.preventDefault();
     const q = query().trim();
     if (!q) return;
+    let results: any[] = [];
     const res = await fetch(`/api/v1/search?q=${encodeURIComponent(q)}`);
     if (res.ok) {
       const data = await res.json();
-      if (data.results?.length > 0) {
-        navigate(`/wiki/${encodeURIComponent(data.results[0].slug)}`);
-        return;
-      }
+      results = data.results || [];
     }
-    navigate("/explore");
+    navigate(resolveSearchNavigation(q, results));
   };
 
   const featuredList = () => (effectiveOverview()?.featured ?? []) as any[];

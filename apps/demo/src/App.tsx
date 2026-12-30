@@ -8,16 +8,19 @@ import {
   ArticlePage,
   AuthProvider,
   BLUE_WHALE_BREACH_LOTTIE,
+  DisambiguationPage,
   ExplorePage,
   FederationPage,
   HomePage,
   PipelinePage,
+  ReadingPrefsProvider,
   SiteConfigProvider,
   useSiteConfig,
 } from "@dev-centr/graphwiki/ui-modern";
 import {
   ClassicAboutPage,
   ClassicArticlePage,
+  ClassicDisambiguationPage,
   ClassicExplorePage,
   ClassicFederationPage,
   ClassicHomePage,
@@ -25,6 +28,7 @@ import {
 } from "@dev-centr/graphwiki/ui-classic";
 import {
   loadArticleServer,
+  loadDisambiguationServer,
   loadExploreServer,
   loadFederationServer,
   loadOverviewServer,
@@ -98,6 +102,17 @@ function ArticleSwitch() {
   );
 }
 
+function DisambiguationSwitch() {
+  const isClassic = useIsClassic();
+  const params = useParams();
+  const ssrDisambig = createMemo(() => loadDisambiguationServer(params.term ? decodeURIComponent(params.term) : ""));
+  return (
+    <Show when={isClassic()} fallback={<DisambiguationPage initialData={ssrDisambig()} />}>
+      <ClassicDisambiguationPage initialData={ssrDisambig()} />
+    </Show>
+  );
+}
+
 function ExploreSwitch() {
   const isClassic = useIsClassic();
   const [searchParams] = useSearchParams();
@@ -164,6 +179,8 @@ const routes = defineRoutes([
   { path: "/about", component: AboutSwitch },
   { path: "/admin", component: AdminPage },
   { path: "/wiki/:slug", component: ArticleSwitch },
+  { path: "/disambiguation", component: DisambiguationSwitch },
+  { path: "/disambiguation/:term", component: DisambiguationSwitch },
   { path: "/explore", component: ExploreSwitch },
   { path: "/federation", component: FederationSwitch },
   { path: "/pipeline", component: PipelinePage },
@@ -176,11 +193,13 @@ export default function App() {
   return (
     <Head>
       <SiteConfigProvider initialConfig={DEMO_BASE}>
-        <AuthProvider>
-          <Router>
-            {(props) => <ShellSwitch>{props.children}</ShellSwitch>}
-          </Router>
-        </AuthProvider>
+        <ReadingPrefsProvider>
+          <AuthProvider>
+            <Router>
+              {(props) => <ShellSwitch>{props.children}</ShellSwitch>}
+            </Router>
+          </AuthProvider>
+        </ReadingPrefsProvider>
       </SiteConfigProvider>
     </Head>
   );

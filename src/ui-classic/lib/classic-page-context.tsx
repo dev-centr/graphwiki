@@ -14,6 +14,8 @@ export interface ClassicPageContextValue {
   setCurrentSlug: (slug: string | undefined) => void;
   rightRailExtra: Accessor<(() => JSX.Element) | null>;
   setRightRailExtra: (renderer: (() => JSX.Element) | null) => void;
+  leftExploreExtra: Accessor<(() => JSX.Element) | null>;
+  setLeftExploreExtra: (renderer: (() => JSX.Element) | null) => void;
 }
 
 const ClassicPageContext = createContext<ClassicPageContextValue>();
@@ -22,9 +24,14 @@ export function ClassicPageProvider(props: { children: JSX.Element }) {
   const [toc, setToc] = createSignal<ClassicTocEntry[]>([]);
   const [currentSlug, setCurrentSlug] = createSignal<string | undefined>(undefined);
   const [rightRailExtra, setRightRailExtraState] = createSignal<(() => JSX.Element) | null>(null);
+  const [leftExploreExtra, setLeftExploreExtraState] = createSignal<(() => JSX.Element) | null>(null);
 
   const setRightRailExtra = (renderer: (() => JSX.Element) | null) => {
     setRightRailExtraState(() => renderer);
+  };
+
+  const setLeftExploreExtra = (renderer: (() => JSX.Element) | null) => {
+    setLeftExploreExtraState(() => renderer);
   };
 
   return (
@@ -36,6 +43,8 @@ export function ClassicPageProvider(props: { children: JSX.Element }) {
         setCurrentSlug,
         rightRailExtra,
         setRightRailExtra,
+        leftExploreExtra,
+        setLeftExploreExtra,
       }}
     >
       {props.children}

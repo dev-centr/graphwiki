@@ -168,6 +168,36 @@ export const FeaturedStarIcon = (p: { class?: string }) => (
   </IconBase>
 );
 
+export const DisambiguationIcon = (p: { class?: string }) => (
+  <IconBase class={p.class}>
+    <path d="M4 12h6" />
+    <path d="M10 12c2.5 0 3.5-5 6.5-5H20" />
+    <path d="M10 12c2.5 0 3.5 5 6.5 5H20" />
+    <path d="m17.5 4.5 2.5 2.5-2.5 2.5" />
+    <path d="m17.5 14.5 2.5 2.5-2.5 2.5" />
+  </IconBase>
+);
+
+export const SlidersIcon = (p: { class?: string }) => (
+  <IconBase class={p.class}>
+    <line x1="4" y1="21" x2="4" y2="14" />
+    <line x1="4" y1="10" x2="4" y2="3" />
+    <line x1="12" y1="21" x2="12" y2="12" />
+    <line x1="12" y1="8" x2="12" y2="3" />
+    <line x1="20" y1="21" x2="20" y2="16" />
+    <line x1="20" y1="12" x2="20" y2="3" />
+    <line x1="2" y1="14" x2="6" y2="14" />
+    <line x1="10" y1="8" x2="14" y2="8" />
+    <line x1="18" y1="16" x2="22" y2="16" />
+  </IconBase>
+);
+
+export const PlusIcon = (p: { class?: string }) => (
+  <IconBase class={p.class}>
+    <path d="M12 5v14M5 12h14" />
+  </IconBase>
+);
+
 /** Outbound subscription ("I subscribe to"): flat left edge, pointed right arrow edge (blue). */
 export const SubOutboundArrowBlock = (p: { class?: string }) => (
   <svg
