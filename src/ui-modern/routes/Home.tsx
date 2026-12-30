@@ -13,6 +13,7 @@ import { Button } from "../components/ui/button.tsx";
 import { Card, QuadBeamCard, Skeleton } from "../components/ui/card.tsx";
 import { ArrowRightIcon, FeaturedStarIcon, FocusIcon, GlobeIcon, SearchIcon } from "../components/ui/icons.tsx";
 import { useSiteConfig } from "../lib/site-config-context.tsx";
+import { AotdRevealCurtain } from "../../ui-shared/AotdRevealCurtain.tsx";
 
 function TopicMapBackdrop() {
   return (
@@ -82,12 +83,15 @@ export default function HomePage(props: { initialOverview?: any }) {
       setAotdWiped(true);
       return;
     }
+    if (new URLSearchParams(window.location.search).get("preview_aotd_curtain") === "1") {
+      return;
+    }
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     if (reduced) {
       setAotdWiped(true);
       return;
     }
-    window.setTimeout(() => setAotdWiped(true), 650);
+    window.setTimeout(() => setAotdWiped(true), 1450);
   };
 
   const loadOverview = async () => {
@@ -258,25 +262,8 @@ export default function HomePage(props: { initialOverview?: any }) {
                 )}
               </Show>
 
-              {/* Delayed wipe-away reveal curtain with cutesy teaser inside sharp preview rect */}
-              <div
-                aria-hidden={aotdWiped() ? "true" : "false"}
-                class={`mswiki-aotd-curtain rounded-none absolute inset-0 z-10 flex flex-col justify-center gap-3 bg-[var(--surface-primary)] px-6 py-5 sm:px-8 ${
-                  aotdWiped() ? "mswiki-aotd-curtain-wiped" : ""
-                }`}
-              >
-                <p
-                  class="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--ink-secondary)]"
-                  style={{ "font-family": "var(--font-display)" }}
-                >
-                  Oh, what will it be today?
-                </p>
-                <div class="space-y-2.5 max-w-xl">
-                  <Skeleton class="h-3.5 w-11/12" />
-                  <Skeleton class="h-3.5 w-4/5" />
-                  <Skeleton class="h-3.5 w-3/4" />
-                </div>
-              </div>
+              {/* Playful caveman-searching-documents Lottie reveal curtain */}
+              <AotdRevealCurtain wiped={aotdWiped()} />
             </div>
 
             {/* Bottom card footer bar: Featured date + Read article button */}

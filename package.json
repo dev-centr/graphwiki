@@ -12,28 +12,81 @@
     "node": ">=24"
   },
   "exports": {
-    ".": { "types": "./dist/core/index.d.ts", "default": "./dist/core/index.js" },
-    "./core": { "types": "./dist/core/index.d.ts", "default": "./dist/core/index.js" },
-    "./db-adapter": { "types": "./dist/core/db-adapter.d.ts", "default": "./dist/core/db-adapter.js" },
-    "./site-config": { "types": "./dist/core/site-config.d.ts", "default": "./dist/core/site-config.js" },
-    "./config-digest": { "types": "./dist/core/config-digest.d.ts", "default": "./dist/core/config-digest.js" },
-    "./demo-overlay": { "types": "./dist/core/demo-overlay.d.ts", "default": "./dist/core/demo-overlay.js" },
-    "./extensions": { "types": "./dist/core/extensions.d.ts", "default": "./dist/core/extensions.js" },
-    "./schema": { "types": "./dist/core/schema.d.ts", "default": "./dist/core/schema.js" },
-    "./graph": { "types": "./dist/core/graph.d.ts", "default": "./dist/core/graph.js" },
-    "./featured-daily": { "types": "./dist/core/featured-daily.d.ts", "default": "./dist/core/featured-daily.js" },
-    "./federation": { "types": "./dist/core/federation.d.ts", "default": "./dist/core/federation.js" },
-    "./feeds": { "types": "./dist/core/feeds.d.ts", "default": "./dist/core/feeds.js" },
-    "./notifier": { "types": "./dist/core/notifier.d.ts", "default": "./dist/core/notifier.js" },
-    "./auth": { "types": "./dist/core/auth.d.ts", "default": "./dist/core/auth.js" },
-    "./oauth": { "types": "./dist/core/oauth.d.ts", "default": "./dist/core/oauth.js" },
-    "./render": { "types": "./dist/core/render.d.ts", "default": "./dist/core/render.js" },
-    "./api": { "types": "./dist/core/api.d.ts", "default": "./dist/core/api.js" },
+    ".": {
+      "types": "./dist/core/index.d.ts",
+      "default": "./dist/core/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "default": "./dist/core/index.js"
+    },
+    "./db-adapter": {
+      "types": "./dist/core/db-adapter.d.ts",
+      "default": "./dist/core/db-adapter.js"
+    },
+    "./site-config": {
+      "types": "./dist/core/site-config.d.ts",
+      "default": "./dist/core/site-config.js"
+    },
+    "./config-digest": {
+      "types": "./dist/core/config-digest.d.ts",
+      "default": "./dist/core/config-digest.js"
+    },
+    "./demo-overlay": {
+      "types": "./dist/core/demo-overlay.d.ts",
+      "default": "./dist/core/demo-overlay.js"
+    },
+    "./extensions": {
+      "types": "./dist/core/extensions.d.ts",
+      "default": "./dist/core/extensions.js"
+    },
+    "./schema": {
+      "types": "./dist/core/schema.d.ts",
+      "default": "./dist/core/schema.js"
+    },
+    "./graph": {
+      "types": "./dist/core/graph.d.ts",
+      "default": "./dist/core/graph.js"
+    },
+    "./featured-daily": {
+      "types": "./dist/core/featured-daily.d.ts",
+      "default": "./dist/core/featured-daily.js"
+    },
+    "./federation": {
+      "types": "./dist/core/federation.d.ts",
+      "default": "./dist/core/federation.js"
+    },
+    "./feeds": {
+      "types": "./dist/core/feeds.d.ts",
+      "default": "./dist/core/feeds.js"
+    },
+    "./notifier": {
+      "types": "./dist/core/notifier.d.ts",
+      "default": "./dist/core/notifier.js"
+    },
+    "./auth": {
+      "types": "./dist/core/auth.d.ts",
+      "default": "./dist/core/auth.js"
+    },
+    "./oauth": {
+      "types": "./dist/core/oauth.d.ts",
+      "default": "./dist/core/oauth.js"
+    },
+    "./render": {
+      "types": "./dist/core/render.d.ts",
+      "default": "./dist/core/render.js"
+    },
+    "./api": {
+      "types": "./dist/core/api.d.ts",
+      "default": "./dist/core/api.js"
+    },
     "./ui-modern": "./src/ui-modern/index.ts",
     "./ui-modern/styles.css": "./src/ui-modern/styles/app.css",
     "./ui-modern/design-system.css": "./src/ui-modern/styles/design-system.css",
     "./ui-classic": "./src/ui-classic/index.ts",
     "./ui-classic/styles.css": "./src/ui-classic/styles/vector2022.css",
+    "./aotd-curtain": "./src/ui-shared/AotdRevealCurtain.tsx",
+    "./caveman-lottie": "./src/ui-shared/caveman-search.lottie.ts",
     "./styles.css": "./src/ui-modern/styles/app.css"
   },
   "files": [
@@ -62,6 +115,7 @@
     "@solidjs/web": "^2.0.6",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "lottie-web": "^5.13.0",
     "solid-js": "^2.0.6",
     "tailwind-merge": "^3.5.0"
   },

@@ -4,6 +4,7 @@ import { createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { QuadBeamCard, Skeleton } from "../../ui-modern/components/ui/card.tsx";
 import { ArrowRightIcon, FeaturedStarIcon, FocusIcon, GlobeIcon, SearchIcon } from "../../ui-modern/components/ui/icons.tsx";
 import { useSiteConfig } from "../../ui-modern/lib/site-config-context.tsx";
+import { AotdRevealCurtain } from "../../ui-shared/AotdRevealCurtain.tsx";
 import { useClassicPage } from "../lib/classic-page-context.tsx";
 
 function TopicMapBackdrop() {
@@ -76,12 +77,15 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
       setAotdWiped(true);
       return;
     }
+    if (new URLSearchParams(window.location.search).get("preview_aotd_curtain") === "1") {
+      return;
+    }
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
     if (reduced) {
       setAotdWiped(true);
       return;
     }
-    window.setTimeout(() => setAotdWiped(true), 650);
+    window.setTimeout(() => setAotdWiped(true), 1450);
   };
 
   onSettled(() => {
@@ -311,30 +315,7 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
                 )}
               </Show>
 
-              <div
-                aria-hidden={aotdWiped() ? "true" : "false"}
-                class={`mswiki-aotd-curtain absolute inset-0 z-10 flex flex-col justify-center gap-3 px-6 py-5 ${
-                  aotdWiped() ? "mswiki-aotd-curtain-wiped" : ""
-                }`}
-                style={{ "background-color": "var(--background-color-base)", "border-radius": "0" }}
-              >
-                <p
-                  style={{
-                    margin: "0",
-                    "font-family": "var(--mw-heading-font)",
-                    "font-size": "1.4rem",
-                    "font-weight": "500",
-                    color: "var(--color-subtle)",
-                  }}
-                >
-                  Oh, what will it be today?
-                </p>
-                <div class="space-y-2.5 max-w-xl">
-                  <Skeleton class="h-3.5 w-11/12" />
-                  <Skeleton class="h-3.5 w-4/5" />
-                  <Skeleton class="h-3.5 w-3/4" />
-                </div>
-              </div>
+              <AotdRevealCurtain wiped={aotdWiped()} classic />
             </div>
 
             <div class="mw-aotd-footer">

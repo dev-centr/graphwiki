@@ -16,3 +16,5 @@ export { default as FederationPage } from "./routes/Federation.tsx";
 export { FederationAdminWorkbench } from "./components/FederationAdminWorkbench.tsx";
 export { default as PipelinePage } from "./routes/Pipeline.tsx";
 export { PipelineWorkbench } from "./components/PipelineWorkbench.tsx";
+export { AotdRevealCurtain } from "../ui-shared/AotdRevealCurtain.tsx";
+export { CAVEMAN_SEARCH_LOTTIE } from "../ui-shared/caveman-search.lottie.ts";
