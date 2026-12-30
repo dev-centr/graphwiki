@@ -269,11 +269,21 @@ function ClassicShellInner(props: {
               </nav>
             }
           >
-            <div class="hybrid-switcher" role="group" aria-label="Switch web interface">
-              <button type="button" class="hybrid-switcher-link" onClick={() => setPreviewUi("modern")}>
+            <div class="hybrid-switcher gw-ui-switcher" role="group" aria-label="Switch web interface">
+              <button
+                type="button"
+                aria-pressed="false"
+                class="hybrid-switcher-link"
+                onClick={() => setPreviewUi("modern")}
+              >
                 Modern
               </button>
-              <button type="button" class="hybrid-switcher-link is-active" onClick={() => setPreviewUi("classic")}>
+              <button
+                type="button"
+                aria-pressed="true"
+                class="hybrid-switcher-link is-active"
+                onClick={() => setPreviewUi("classic")}
+              >
                 Classic
               </button>
             </div>

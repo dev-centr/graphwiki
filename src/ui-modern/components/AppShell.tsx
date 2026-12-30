@@ -327,12 +327,13 @@ function AppShellInner(props: {
               <div ref={rightOtherRef} class="flex shrink-0 items-center gap-2">
                 <Show when={demoMode()}>
                   <div
-                    class="hidden md:inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5 text-[0.7rem] font-medium"
+                    class="gw-ui-switcher hidden md:inline-flex items-center rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-0.5 text-[0.7rem] font-medium"
                     role="group"
                     aria-label="Switch web interface"
                   >
                     <button
                       type="button"
+                      aria-pressed="true"
                       onClick={() => setPreviewUi("modern")}
                       class="cursor-pointer rounded-[calc(var(--radius-control)-2px)] bg-[var(--surface-elevated)] px-2 py-0.5 text-[var(--accent-primary)] shadow-soft-sm"
                     >
@@ -340,6 +341,7 @@ function AppShellInner(props: {
                     </button>
                     <button
                       type="button"
+                      aria-pressed="false"
                       onClick={() => setPreviewUi("classic")}
                       class="cursor-pointer rounded-[calc(var(--radius-control)-2px)] px-2 py-0.5 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                     >

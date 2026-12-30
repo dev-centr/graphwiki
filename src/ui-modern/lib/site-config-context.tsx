@@ -109,10 +109,40 @@ export function SiteConfigProvider(props: { initialConfig?: Partial<WikiSiteConf
   };
 
   const setPreviewUi = (skin: UiSkin) => {
-    persistPreviewUi(skin);
-    const next = { ...config(), uiSkin: skin };
-    setConfig(next);
-    applyThemeCss(next);
+    if (skin === config().uiSkin) return;
+    const applySwap = () => {
+      persistPreviewUi(skin);
+      const next = { ...config(), uiSkin: skin };
+      setConfig(next);
+      applyThemeCss(next);
+    };
+    if (typeof document === "undefined") {
+      applySwap();
+      return;
+    }
+    const reduced =
+      typeof window !== "undefined" &&
+      (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false);
+    const startVt = (document as unknown as {
+      startViewTransition?: (cb: () => void | Promise<void>) => { finished: Promise<void> };
+    }).startViewTransition;
+    if (reduced || typeof startVt !== "function") {
+      applySwap();
+      return;
+    }
+    const root = document.documentElement;
+    root.classList.add("gw-vt-ui-swap");
+    try {
+      const vt = startVt.call(document, () => {
+        applySwap();
+      });
+      const cleanup = () => root.classList.remove("gw-vt-ui-swap");
+      vt.finished.then(cleanup, cleanup);
+      (vt as unknown as { ready?: Promise<void> }).ready?.catch(() => {});
+    } catch {
+      root.classList.remove("gw-vt-ui-swap");
+      applySwap();
+    }
   };
 
   const applyLocalConfigState: SiteConfigContextValue["applyLocalConfigState"] = (next) => {

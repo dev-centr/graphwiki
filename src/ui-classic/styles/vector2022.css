@@ -1546,3 +1546,13 @@
     margin: 0.75rem 0;
   }
 }
+
+.gw-ui-switcher {
+  view-transition-name: gw-ui-switcher;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gw-ui-switcher {
+    view-transition-name: none;
+  }
+}
