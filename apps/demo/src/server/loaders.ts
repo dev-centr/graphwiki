@@ -140,7 +140,22 @@ export async function loadFederationServer() {
 export async function loadShellServer() {
   const db = getDemoDb();
   const fed = new FederationService(db, new AdminNotifier(db));
+  const treePages = (
+    db
+      .prepare(
+        `SELECT p.slug, p.title, p.categories_json
+         FROM graph_nodes gn JOIN pages p ON p.id = gn.page_id
+         WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0
+         ORDER BY gn.entry_point_tier DESC, p.title ASC LIMIT 12`
+      )
+      .all() as any[]
+  ).map((p) => ({
+    slug: String(p.slug),
+    title: String(p.title),
+    category: (JSON.parse(p.categories_json || "[]") as string[])[0] || "Main",
+  }));
   return {
     relatedWikis: fed.listSubscriptions(true),
+    treePages,
   };
 }

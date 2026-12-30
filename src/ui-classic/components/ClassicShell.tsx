@@ -12,7 +12,11 @@ type FontSizePref = "0" | "1" | "2";
 type WidthPref = "1" | "0";
 type ColorPref = "system" | "light" | "dark";
 
-function ClassicShellInner(props: { children?: JSX.Element }) {
+function ClassicShellInner(props: {
+  initialRelatedWikis?: Array<{ slug: string; display_name: string; base_url: string }>;
+  initialTreePages?: Array<{ slug: string; title: string; category: string }>;
+  children?: JSX.Element;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
   const { config, demoMode, isDemoAdmin, demoHandle, hasDemoOverlay, refreshConfig, setPreviewUi, applyLocalConfigState } = useSiteConfig();
@@ -28,8 +32,10 @@ function ClassicShellInner(props: { children?: JSX.Element }) {
   const [searchQuery, setSearchQuery] = createSignal("");
   const [searchHits, setSearchHits] = createSignal<any[]>([]);
   const [searchOpen, setSearchOpen] = createSignal(false);
-  const [treePages, setTreePages] = createSignal<Array<{ slug: string; title: string; category: string }>>([]);
-  const [relatedWikis, setRelatedWikis] = createSignal<Array<{ slug: string; display_name: string; base_url: string }>>([]);
+  const [treePages, setTreePages] = createSignal<Array<{ slug: string; title: string; category: string }> | null>(null);
+  const [relatedWikis, setRelatedWikis] = createSignal<Array<{ slug: string; display_name: string; base_url: string }> | null>(null);
+  const effectiveTreePages = () => treePages() ?? props.initialTreePages ?? [];
+  const effectiveRelatedWikis = () => relatedWikis() ?? props.initialRelatedWikis ?? [];
 
   let searchInputRef: HTMLInputElement | undefined;
   let searchTimer: number | undefined;
@@ -78,11 +84,14 @@ function ClassicShellInner(props: { children?: JSX.Element }) {
 
   const loadSidebarData = async () => {
     try {
+      const needTree = props.initialTreePages === undefined;
+      const needFed = props.initialRelatedWikis === undefined;
+      if (!needTree && !needFed) return;
       const [ovRes, fedRes] = await Promise.all([
-        fetch("/api/v1/overview"),
-        fetch("/api/v1/federation/subscriptions?footer=1"),
+        needTree ? fetch("/api/v1/overview") : Promise.resolve(null),
+        needFed ? fetch("/api/v1/federation/subscriptions?footer=1") : Promise.resolve(null),
       ]);
-      if (ovRes.ok) {
+      if (ovRes?.ok) {
         const ov = await ovRes.json();
         const items = (ov.featured || []).map((p: any) => ({
           slug: p.slug,
@@ -91,7 +100,7 @@ function ClassicShellInner(props: { children?: JSX.Element }) {
         }));
         setTreePages(items);
       }
-      if (fedRes.ok) {
+      if (fedRes?.ok) {
         const fd = await fedRes.json();
         setRelatedWikis(Array.isArray(fd.subscriptions) ? fd.subscriptions : []);
       }
@@ -439,11 +448,11 @@ function ClassicShellInner(props: { children?: JSX.Element }) {
                     </ul>
                   </div>
 
-                  <Show when={treePages().length > 0}>
+                  <Show when={effectiveTreePages().length > 0}>
                     <div class="mw-tree-ns">
                       <div class="mw-tree-ns-title">Featured Articles</div>
                       <ul class="mw-tree-list">
-                        <For each={treePages()}>
+                        <For each={effectiveTreePages()}>
                           {(p) => (
                             <li>
                               <a
@@ -540,11 +549,11 @@ function ClassicShellInner(props: { children?: JSX.Element }) {
             <a href="/sitemap.xml">Sitemap</a>
           </div>
         </div>
-        <Show when={relatedWikis().length > 0}>
+        <Show when={effectiveRelatedWikis().length > 0}>
           <div>
             <p class="hybrid-footer-related-label">Related Wikis</p>
             <div class="hybrid-footer-links">
-              <For each={relatedWikis()}>
+              <For each={effectiveRelatedWikis()}>
                 {(w) => (
                   <a href={w.base_url} target="_blank" rel="noopener noreferrer">
                     {w.display_name}
@@ -561,13 +570,17 @@ function ClassicShellInner(props: { children?: JSX.Element }) {
 
 export function ClassicShell(props: {
   initialConfig?: Partial<WikiSiteConfig>;
+  initialRelatedWikis?: Array<{ slug: string; display_name: string; base_url: string }>;
+  initialTreePages?: Array<{ slug: string; title: string; category: string }>;
   useOuterProviders?: boolean;
   children?: JSX.Element;
 }) {
   if (props.useOuterProviders) {
     return (
       <ClassicPageProvider>
-        <ClassicShellInner>{props.children}</ClassicShellInner>
+        <ClassicShellInner initialRelatedWikis={props.initialRelatedWikis} initialTreePages={props.initialTreePages}>
+          {props.children}
+        </ClassicShellInner>
       </ClassicPageProvider>
     );
   }
@@ -575,7 +588,9 @@ export function ClassicShell(props: {
     <SiteConfigProvider initialConfig={props.initialConfig}>
       <AuthProvider>
         <ClassicPageProvider>
-          <ClassicShellInner>{props.children}</ClassicShellInner>
+          <ClassicShellInner initialRelatedWikis={props.initialRelatedWikis} initialTreePages={props.initialTreePages}>
+            {props.children}
+          </ClassicShellInner>
         </ClassicPageProvider>
       </AuthProvider>
     </SiteConfigProvider>

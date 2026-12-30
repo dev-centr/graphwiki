@@ -125,7 +125,7 @@ function ShellSwitch(props: { children: any }) {
       </AppShell>
       }
     >
-      <ClassicShell useOuterProviders>
+      <ClassicShell useOuterProviders initialRelatedWikis={ssrShell()?.relatedWikis} initialTreePages={ssrShell()?.treePages}>
         <Loading
           fallback={
             <div style={{ padding: "1.5rem 0", display: "grid", gap: "1rem" }}>

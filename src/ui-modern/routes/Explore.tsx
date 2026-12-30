@@ -139,7 +139,7 @@ export default function ExplorePage(props: { initialExplore?: any }) {
         <p class="max-w-3xl text-sm text-[var(--ink-secondary)]">
           Pick a view below and select any article to see everything it connects to.
         </p>
-        <div class="pt-2 w-full overflow-x-auto overflow-y-hidden py-1">
+        <div class="mswiki-scroll-clean pt-2 w-full overflow-x-auto overflow-y-hidden py-1">
           <HaloSegmented
             class="w-full min-w-[34rem]"
             ariaLabel="Browsing view"
