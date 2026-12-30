@@ -154,7 +154,7 @@ export default function ClassicExplorePage() {
       </div>
 
       <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 items-start w-full">
-        <div class="mw-card lg:col-span-5 min-w-0 w-full overflow-hidden">
+        <div class="mw-card lg:col-span-5 min-w-0 min-h-[22rem] w-full overflow-hidden">
           <Show
             when={sliceTree()}
             fallback={
@@ -162,6 +162,8 @@ export default function ClassicExplorePage() {
                 <Skeleton class="h-4 w-4/5" />
                 <Skeleton class="h-6 w-full" />
                 <Skeleton class="h-6 w-5/6 ml-4" />
+                <Skeleton class="h-6 w-full" />
+                <Skeleton class="h-6 w-4/5 ml-4" />
               </div>
             }
           >
@@ -176,7 +178,7 @@ export default function ClassicExplorePage() {
           </Show>
         </div>
 
-        <div class="mw-card lg:col-span-7 min-w-0 w-full overflow-hidden">
+        <div class="mw-card lg:col-span-7 min-w-0 min-h-[22rem] w-full overflow-hidden">
           <Show
             when={ego()}
             fallback={
@@ -184,6 +186,10 @@ export default function ClassicExplorePage() {
                 <Skeleton class="h-5 w-32 rounded-full" />
                 <Skeleton class="h-7 w-2/3" />
                 <Skeleton class="h-4 w-full" />
+                <div class="grid gap-4 sm:grid-cols-2 pt-2">
+                  <Skeleton class="h-24 w-full" />
+                  <Skeleton class="h-24 w-full" />
+                </div>
               </div>
             }
           >
@@ -277,14 +283,19 @@ export default function ClassicExplorePage() {
         <div style={{ "font-size": "0.75rem", "font-weight": "700", "text-transform": "uppercase", color: "var(--color-subtle)", "margin-bottom": "0.5rem" }}>
           Starting Articles
         </div>
-        <div style={{ display: "flex", "flex-wrap": "wrap", gap: "0.4rem" }}>
-          <For each={allNodes().filter((n) => n.entry_point_tier === 1)}>
-            {(n) => (
-              <button type="button" class="hybrid-btn" onClick={() => void focusNode(n.node_key)}>
-                {n.display_name}
-              </button>
-            )}
-          </For>
+        <div class="flex min-h-[2rem] flex-wrap gap-2">
+          <Show
+            when={allNodes().length > 0}
+            fallback={<For each={[0, 1, 2, 3, 4]}>{() => <Skeleton class="h-8 w-28" />}</For>}
+          >
+            <For each={allNodes().filter((n) => n.entry_point_tier === 1)}>
+              {(n) => (
+                <button type="button" class="hybrid-btn" onClick={() => void focusNode(n.node_key)}>
+                  {n.display_name}
+                </button>
+              )}
+            </For>
+          </Show>
         </div>
       </div>
     </article>

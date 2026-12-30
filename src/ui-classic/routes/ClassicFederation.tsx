@@ -1,5 +1,6 @@
 import { Meta, Title } from "@solidjs/meta";
 import { createSignal, For, onCleanup, onSettled, Show } from "solid-js";
+import { Skeleton } from "../../ui-modern/components/ui/card.tsx";
 import { useAuth } from "../../ui-shared/auth-context.tsx";
 import { useSiteConfig } from "../../ui-modern/lib/site-config-context.tsx";
 import { useClassicPage } from "../lib/classic-page-context.tsx";
@@ -42,6 +43,7 @@ export default function ClassicFederationPage() {
     setResolveResult(await res.json());
   };
 
+  const loaded = () => data() !== null;
   const peers = () => data()?.peers || [];
   const subscriptions = () => data()?.subscriptions || [];
 
@@ -70,7 +72,7 @@ export default function ClassicFederationPage() {
           related reference pages. Links marked with <code>↗</code> stay valid even when remote articles are renamed.
         </p>
 
-        <h2 id="partners">Official Partner Wikis ({peers().length})</h2>
+        <h2 id="partners">Official Partner Wikis ({loaded() ? peers().length : "…"})</h2>
         <table class="wikitable">
           <thead>
             <tr>
@@ -82,28 +84,37 @@ export default function ClassicFederationPage() {
           </thead>
           <tbody>
             <Show
-              when={peers().length > 0}
+              when={loaded()}
               fallback={
                 <tr>
-                  <td colspan={4}>No official partner wikis are listed yet.</td>
+                  <td colspan={4}><Skeleton class="h-5 w-full" /></td>
                 </tr>
               }
             >
-              <For each={peers()}>
-                {(p: any) => (
+              <Show
+                when={peers().length > 0}
+                fallback={
                   <tr>
-                    <td><code>{p.prefix}:</code></td>
-                    <td><strong>{p.display_name}</strong></td>
-                    <td><a href={p.base_url} target="_blank" rel="noopener noreferrer">{p.base_url}</a></td>
-                    <td><span class="hybrid-badge hybrid-badge-live">Partner</span></td>
+                    <td colspan={4}>No official partner wikis are listed yet.</td>
                   </tr>
-                )}
-              </For>
+                }
+              >
+                <For each={peers()}>
+                  {(p: any) => (
+                    <tr>
+                      <td><code>{p.prefix}:</code></td>
+                      <td><strong>{p.display_name}</strong></td>
+                      <td><a href={p.base_url} target="_blank" rel="noopener noreferrer">{p.base_url}</a></td>
+                      <td><span class="hybrid-badge hybrid-badge-live">Partner</span></td>
+                    </tr>
+                  )}
+                </For>
+              </Show>
             </Show>
           </tbody>
         </table>
 
-        <h2 id="community">Related Community Wikis ({subscriptions().length})</h2>
+        <h2 id="community">Related Community Wikis ({loaded() ? subscriptions().length : "…"})</h2>
         <table class="wikitable">
           <thead>
             <tr>
@@ -115,23 +126,32 @@ export default function ClassicFederationPage() {
           </thead>
           <tbody>
             <Show
-              when={subscriptions().length > 0}
+              when={loaded()}
               fallback={
                 <tr>
-                  <td colspan={4}>No related community wikis are followed yet.</td>
+                  <td colspan={4}><Skeleton class="h-5 w-full" /></td>
                 </tr>
               }
             >
-              <For each={subscriptions()}>
-                {(s: any) => (
+              <Show
+                when={subscriptions().length > 0}
+                fallback={
                   <tr>
-                    <td><code>{s.prefix}:</code></td>
-                    <td><strong>{s.display_name}</strong></td>
-                    <td>{s.entry_count}</td>
-                    <td><a href={s.base_url} target="_blank" rel="noopener noreferrer">{s.base_url}</a></td>
+                    <td colspan={4}>No related community wikis are followed yet.</td>
                   </tr>
-                )}
-              </For>
+                }
+              >
+                <For each={subscriptions()}>
+                  {(s: any) => (
+                    <tr>
+                      <td><code>{s.prefix}:</code></td>
+                      <td><strong>{s.display_name}</strong></td>
+                      <td>{s.entry_count}</td>
+                      <td><a href={s.base_url} target="_blank" rel="noopener noreferrer">{s.base_url}</a></td>
+                    </tr>
+                  )}
+                </For>
+              </Show>
             </Show>
           </tbody>
         </table>

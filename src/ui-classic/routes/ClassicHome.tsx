@@ -41,6 +41,15 @@ function TopicMapBackdrop() {
   );
 }
 
+const UTC_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function formatUpdatedDate(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `Updated ${UTC_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+}
+
 export default function ClassicHomePage(props: { initialOverview?: any }) {
   const navigate = useNavigate();
   const { config } = useSiteConfig();
@@ -238,20 +247,18 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
         {/* Clear float before solo Article of the Day */}
         <div style={{ clear: "both" }} />
 
-        {/* Article of the Day — centered, distinct 3-zone Vector 2022 card with sharp faded article preview */}
+        {/* Article of the Day — centered, distinct 3-zone Vector 2022 card with sharp real-article preview */}
         <div id="article-of-the-day" class="mx-auto w-full max-w-[46rem]" style={{ "margin-top": "1.5rem", "margin-bottom": "1.5rem" }}>
           <div class="mw-aotd-card">
-            <div class="mw-aotd-header">
-              <div class="flex flex-wrap items-center gap-2">
-                <span style={{ "font-family": "var(--mw-mono-font)", "font-size": "0.72rem", "font-weight": "600", "letter-spacing": "0.08em", "text-transform": "uppercase", color: "var(--color-subtle)" }}>
-                  Article of the Day
-                </span>
-                <Show when={articleOfTheDay()?.featured_date}>
-                  {(d) => <span class="hybrid-badge hybrid-badge-neutral font-mono">{d()}</span>}
-                </Show>
-              </div>
-              <Show when={(articleOfTheDay()?.categories || [])[0]}>
-                {(cat) => <span class="hybrid-badge hybrid-badge-live">{cat()}</span>}
+            <div class="mw-aotd-header" style={{ "justify-content": "flex-start" }}>
+              <span style={{ "font-family": "var(--mw-mono-font)", "font-size": "0.72rem", "font-weight": "600", "letter-spacing": "0.08em", "text-transform": "uppercase", color: "var(--color-subtle)" }}>
+                Article of the Day
+              </span>
+              <Show
+                when={articleOfTheDay()?.featured_date}
+                fallback={<Skeleton class="h-[20px] w-[78px] rounded-full" />}
+              >
+                {(d) => <span class="hybrid-badge hybrid-badge-neutral font-mono">{d()}</span>}
               </Show>
             </div>
 
@@ -259,25 +266,35 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
               <Show when={articleOfTheDay()}>
                 {(item) => (
                   <div class="mswiki-aotd-snippet-fade pointer-events-none select-none h-full px-6 py-5">
-                    <div
-                      style={{
-                        "font-family": "var(--mw-heading-font)",
-                        "font-size": "1.6rem",
-                        "font-weight": "400",
-                        "line-height": "1.2",
-                        color: "var(--color-emphasized)",
-                        "border-bottom": "1px solid var(--border-color-base)",
-                        "padding-bottom": "0.28rem",
-                      }}
-                    >
-                      {item().title}
+                    <div class="vector-page-titlebar">
+                      <div
+                        style={{
+                          "font-family": "var(--mw-heading-font)",
+                          "font-size": "1.95rem",
+                          "font-weight": "400",
+                          "line-height": "1.25",
+                          color: "var(--color-emphasized)",
+                        }}
+                      >
+                        {item().title}
+                      </div>
+                      <div class="vector-page-titlebar-meta">
+                        <span class="hybrid-badge hybrid-badge-live">Live Wiki</span>
+                        <Show when={item().entity_kind || (item().categories || [])[0]}>
+                          {(label) => <span class="hybrid-badge hybrid-badge-docs">{label().replace(/_/g, " ")}</span>}
+                        </Show>
+                      </div>
                     </div>
-                    <div class="mw-sitesub" style={{ "margin-bottom": "0.45rem" }}>From {config().siteName}</div>
-                    <div
-                      class="mw-parser-output [&_h2:first-child]:mt-1.5 [&_h2]:mt-3 [&_h2]:mb-1.5 [&_h2]:text-lg"
-                      style={{ "font-size": "0.9em" }}
-                      innerHTML={item().rendered_html || ""}
-                    />
+                    <div class="vector-page-toolbar" aria-hidden="true">
+                      <ul class="vector-menu-tabs">
+                        <li class="selected"><span style={{ display: "inline-flex", "align-items": "center", padding: "0.45rem 0.05rem 0.4rem", "font-size": "0.84rem", "font-weight": "600", color: "var(--color-emphasized)", "border-bottom": "2px solid var(--border-color-progressive)" }}>Article</span></li>
+                      </ul>
+                      <ul class="vector-menu-tabs">
+                        <li class="selected"><span style={{ display: "inline-flex", "align-items": "center", padding: "0.45rem 0.05rem 0.4rem", "font-size": "0.84rem", "font-weight": "600", color: "var(--color-emphasized)", "border-bottom": "2px solid var(--border-color-progressive)" }}>Read</span></li>
+                      </ul>
+                    </div>
+                    <div class="mw-sitesub">From {config().siteName}</div>
+                    <div class="mw-parser-output" innerHTML={item().rendered_html || ""} />
                   </div>
                 )}
               </Show>
@@ -309,10 +326,13 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
             </div>
 
             <div class="mw-aotd-footer">
-              <span style={{ "font-size": "0.78rem", color: "var(--color-subtle)" }}>
-                Daily spotlight &middot; updates automatically
-              </span>
-              <Show when={articleOfTheDay()} fallback={<Skeleton class="h-8 w-28" />}>
+              <Show
+                when={formatUpdatedDate(articleOfTheDay()?.updated_at)}
+                fallback={<Skeleton class="h-4 w-32" />}
+              >
+                {(label) => <span style={{ "font-size": "0.78rem", color: "var(--color-subtle)" }}>{label()}</span>}
+              </Show>
+              <Show when={articleOfTheDay()} fallback={<Skeleton class="h-8 w-[124px]" />}>
                 {(item) => (
                   <a href={`/wiki/${encodeURIComponent(item().slug)}`} class="hybrid-btn hybrid-btn-primary">
                     Read article <ArrowRightIcon class="h-4 w-4" />
@@ -331,11 +351,16 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
             fallback={
               <For each={[0, 1, 2, 3]}>
                 {() => (
-                  <div class="mw-portal-box space-y-2">
-                    <Skeleton class="h-4 w-20 rounded-full" />
-                    <Skeleton class="h-5 w-3/4" />
-                    <Skeleton class="h-3 w-full" />
-                    <Skeleton class="h-3 w-5/6" />
+                  <div class="mw-portal-box min-h-[9.5rem]">
+                    <div class="space-y-2">
+                      <Skeleton class="h-[20px] w-24 rounded-full" />
+                      <Skeleton class="h-5 w-3/4" />
+                      <div class="space-y-1.5 pt-0.5">
+                        <Skeleton class="h-3.5 w-full" />
+                        <Skeleton class="h-3.5 w-5/6" />
+                      </div>
+                    </div>
+                    <Skeleton class="h-3.5 w-14 mt-3" />
                   </div>
                 )}
               </For>
@@ -343,7 +368,7 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
           >
             <For each={otherEntries()}>
               {(item: any) => (
-                <a href={`/wiki/${encodeURIComponent(item.slug)}`} class="mw-portal-box">
+                <a href={`/wiki/${encodeURIComponent(item.slug)}`} class="mw-portal-box min-h-[9.5rem]">
                   <div>
                     <Show when={(item.categories || [])[0]}>
                       {(cat) => <span class="hybrid-badge hybrid-badge-neutral" style={{ "margin-bottom": "0.35rem" }}>{cat()}</span>}
@@ -373,18 +398,27 @@ export default function ClassicHomePage(props: { initialOverview?: any }) {
                 Every article links directly to related systems and references. Jump around visually instead of digging
                 through nested folders.
               </p>
-              <div class="flex flex-wrap gap-1.5 pt-1">
-                <For each={topicChips()}>
-                  {(item: any) => (
-                    <a
-                      href={item.node_key ? `/explore?focus=${encodeURIComponent(item.node_key)}` : "/explore"}
-                      class="hybrid-badge hybrid-badge-neutral"
-                      style={{ "text-decoration": "none", background: "var(--background-color-base)" }}
-                    >
-                      {item.title}
-                    </a>
-                  )}
-                </For>
+              <div class="flex min-h-[22px] flex-wrap gap-1.5 pt-1">
+                <Show
+                  when={loaded()}
+                  fallback={
+                    <For each={[0, 1, 2, 3, 4]}>
+                      {() => <Skeleton class="h-[22px] w-28 rounded-full" />}
+                    </For>
+                  }
+                >
+                  <For each={topicChips()}>
+                    {(item: any) => (
+                      <a
+                        href={item.node_key ? `/explore?focus=${encodeURIComponent(item.node_key)}` : "/explore"}
+                        class="hybrid-badge hybrid-badge-neutral"
+                        style={{ "text-decoration": "none", background: "var(--background-color-base)" }}
+                      >
+                        {item.title}
+                      </a>
+                    )}
+                  </For>
+                </Show>
               </div>
             </div>
             <a href="/explore" class="hybrid-btn" style={{ "text-decoration": "none", "flex-shrink": "0" }}>

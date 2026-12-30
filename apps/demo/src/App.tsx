@@ -95,14 +95,30 @@ function ShellSwitch(props: { children: any }) {
       when={isClassic()}
       fallback={
         <AppShell useOuterProviders>
-          <Loading fallback={<div class="mswiki-container py-12 text-sm text-[var(--ink-muted)]">Loading…</div>}>
-            {props.children}
-          </Loading>
-        </AppShell>
+        <Loading
+          fallback={
+            <div class="mswiki-container py-10 space-y-6">
+              <div class="mswiki-skel h-9 w-64" />
+              <div class="mswiki-skel h-5 w-96 max-w-full" />
+              <div class="mswiki-skel h-64 w-full" />
+            </div>
+          }
+        >
+          {props.children}
+        </Loading>
+      </AppShell>
       }
     >
       <ClassicShell useOuterProviders>
-        <Loading fallback={<div style={{ padding: "2rem", color: "var(--color-subtle)" }}>Loading…</div>}>
+        <Loading
+          fallback={
+            <div style={{ padding: "1.5rem 0", display: "grid", gap: "1rem" }}>
+              <div class="mswiki-skel" style={{ height: "2.25rem", width: "16rem" }} />
+              <div class="mswiki-skel" style={{ height: "1.1rem", width: "24rem", "max-width": "100%" }} />
+              <div class="mswiki-skel" style={{ height: "16rem", width: "100%" }} />
+            </div>
+          }
+        >
           {props.children}
         </Loading>
       </ClassicShell>

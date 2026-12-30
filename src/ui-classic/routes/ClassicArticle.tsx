@@ -241,15 +241,6 @@ export default function ClassicArticlePage() {
         )}
       </Show>
 
-      <Show when={loading()}>
-        <div class="space-y-4 py-2">
-          <Skeleton class="h-9 w-2/3" />
-          <Skeleton class="h-6 w-full" />
-          <Skeleton class="h-4 w-5/6" />
-          <Skeleton class="h-40 w-full" />
-        </div>
-      </Show>
-
       <Show when={!loading() && error()}>
         <div class="vector-page-titlebar">
           <h1 class="firstHeading">{(params.slug || "New Page").replace(/_/g, " ")}</h1>
@@ -288,15 +279,22 @@ export default function ClassicArticlePage() {
         </div>
       </Show>
 
-      <Show when={!loading() && !error() && data()?.page}>
-        {(p) => (
+      <Show when={!error()}>
+        {(() => {
+          const p = () => data()?.page;
+          const isReady = () => Boolean(p()) && !loading();
+          return (
           <>
             <div class="vector-page-titlebar">
-              <h1 class="firstHeading">{p().title}</h1>
+              <Show when={isReady()} fallback={<Skeleton class="h-9 w-2/3 mb-1" />}>
+                <h1 class="firstHeading">{p()!.title}</h1>
+              </Show>
               <div class="vector-page-titlebar-meta">
                 <span class="hybrid-badge hybrid-badge-live">Live Wiki</span>
-                <Show when={ego()?.focus}>
-                  {(f) => <span class="hybrid-badge hybrid-badge-docs">{f().entity_kind.replace(/_/g, " ")}</span>}
+                <Show when={isReady()} fallback={<Skeleton class="h-[22px] w-24 rounded-full" />}>
+                  <Show when={ego()?.focus}>
+                    {(f) => <span class="hybrid-badge hybrid-badge-docs">{f().entity_kind.replace(/_/g, " ")}</span>}
+                  </Show>
                 </Show>
               </div>
             </div>
@@ -328,13 +326,25 @@ export default function ClassicArticlePage() {
             </div>
 
             <div class="mw-sitesub">From {config().siteName}</div>
-            <Show when={aliases().length > 0}>
+            <Show when={isReady() && aliases().length > 0}>
               <div class="mw-hatnote">Also known as: {aliases().join(", ")}</div>
             </Show>
 
             {/* READ MODE */}
             <Show when={mode() === "read"}>
-              <div class="mw-parser-output" innerHTML={p().rendered_html || ""} />
+              <Show
+                when={isReady()}
+                fallback={
+                  <div class="space-y-3 py-4 min-h-[14rem]">
+                    <Skeleton class="h-6 w-40" />
+                    <Skeleton class="h-4 w-full" />
+                    <Skeleton class="h-4 w-11/12" />
+                    <Skeleton class="h-4 w-4/5" />
+                    <Skeleton class="h-24 w-full mt-2" />
+                  </div>
+                }
+              >
+              <div class="mw-parser-output" innerHTML={p()!.rendered_html || ""} />
 
               <div class="mw-parser-output">
                 <h2 id="version-notes">Version Notes ({(data()?.claims || []).length})</h2>
@@ -407,11 +417,11 @@ export default function ClassicArticlePage() {
                 </div>
               </div>
 
-              <Show when={(p().categories || []).length > 0}>
+              <Show when={(p()!.categories || []).length > 0}>
                 <div class="catlinks">
                   <strong>Categories</strong>:{" "}
                   <ul>
-                    <For each={p().categories}>
+                    <For each={p()!.categories}>
                       {(cat: string) => <li><a href="/explore">{cat}</a></li>}
                     </For>
                   </ul>
@@ -433,6 +443,7 @@ export default function ClassicArticlePage() {
                   {(f) => <a href={`/explore?focus=${encodeURIComponent(f().node_key)}`}>Explore connections &rarr;</a>}
                 </Show>
               </div>
+              </Show>
             </Show>
 
             {/* EDIT MODE */}
@@ -524,7 +535,8 @@ export default function ClassicArticlePage() {
               </Show>
             </Show>
           </>
-        )}
+          );
+        })()}
       </Show>
     </article>
   );

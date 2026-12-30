@@ -939,7 +939,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 0.75rem;
-  padding: 0.65rem 1.1rem;
+  min-height: 2.75rem;
+  padding: 0.6rem 1.1rem;
   border-bottom: 1px solid var(--border-color-subtle);
   background: var(--background-color-neutral-subtle);
 }
@@ -948,7 +949,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 0;
-  height: 17.5rem;
+  height: 18.5rem;
   background: var(--background-color-base);
 }
 
@@ -958,14 +959,29 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem 0.9rem;
-  padding: 0.7rem 1.1rem;
+  min-height: 3.35rem;
+  padding: 0.65rem 1.1rem;
   border-top: 1px solid var(--border-color-subtle);
   background: var(--background-color-neutral-subtle);
 }
 
 .gw-classic-root .mswiki-aotd-snippet-fade {
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 56%, rgba(0, 0, 0, 0.45) 80%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 56%, rgba(0, 0, 0, 0.45) 80%, transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.92) 22%,
+    rgba(0, 0, 0, 0.58) 58%,
+    rgba(0, 0, 0, 0.18) 84%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.92) 22%,
+    rgba(0, 0, 0, 0.58) 58%,
+    rgba(0, 0, 0, 0.18) 84%,
+    transparent 100%
+  );
 }
 
 .gw-classic-root .mw-topic-map-card {
