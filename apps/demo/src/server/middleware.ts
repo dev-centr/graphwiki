@@ -2,31 +2,37 @@ import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { createGraphWikiApi } from "@dev-centr/graphwiki";
 import { getDemoDb } from "./db.ts";
 
-const db = getDemoDb();
+let handleApiFn: ReturnType<typeof createGraphWikiApi> | null = null;
 
-const handleApi = createGraphWikiApi({
-  db,
-  baseConfig: {
-    siteName: "Ocean Wiki",
-    eyebrowText: "DEMO",
-    heroTitle: "Oceans and marine life, mapped.",
-    heroSubtitle:
-      "Whales, cephalopods, coral reefs, deep-sea hydrothermal vents, migration corridors, and ocean-zone food webs — a live, graph-powered demo wiki.",
-    searchPlaceholder: "Try Blue Whale, Giant Squid, Coral Reef, Orca…",
-    iconPreset: "graph-constellation",
-    accentPrimary: "#005a9e",
-    accentHeroBase: "#004b87",
-    uiSkin: "modern",
-    enabledFormats: ["markdown"],
-    showFederationBanner: true,
-    footerDisclaimer: "Interactive Ocean Wiki demo powered by GraphWiki.",
-    aboutUrl: "/about",
-    demoMode: true,
-  },
-});
+function getHandleApi() {
+  if (!handleApiFn) {
+    const db = getDemoDb();
+    handleApiFn = createGraphWikiApi({
+      db,
+      baseConfig: {
+        siteName: "Ocean Wiki",
+        eyebrowText: "DEMO",
+        heroTitle: "Oceans and marine life, mapped.",
+        heroSubtitle:
+          "Whales, cephalopods, coral reefs, deep-sea hydrothermal vents, migration corridors, and ocean-zone food webs — a live, graph-powered demo wiki.",
+        searchPlaceholder: "Try Blue Whale, Giant Squid, Coral Reef, Orca…",
+        iconPreset: "graph-constellation",
+        accentPrimary: "#005a9e",
+        accentHeroBase: "#004b87",
+        uiSkin: "modern",
+        enabledFormats: ["markdown"],
+        showFederationBanner: true,
+        footerDisclaimer: "Interactive Ocean Wiki demo powered by GraphWiki.",
+        aboutUrl: "/about",
+        demoMode: true,
+      },
+    });
+  }
+  return handleApiFn;
+}
 
 const middleware: StartMiddleware = async (event, next) => {
-  const apiRes = await handleApi(event.request);
+  const apiRes = await getHandleApi()(event.request);
   if (apiRes) return apiRes;
   return next();
 };

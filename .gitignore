@@ -14,6 +14,8 @@
 !tsconfig.json
 !tsconfig.core.json
 
+!.github/
+!.github/**
 !assets/
 !assets/icons/
 !assets/icons/*.svg
@@ -35,6 +37,8 @@ node_modules/
 dist/*
 !dist/core/
 apps/*/dist/
+.wrangler/
+**/.wrangler/
 .local-data/
 **/.local-data/
 .env
