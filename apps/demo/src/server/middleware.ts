@@ -3,10 +3,12 @@ import { createGraphWikiApi } from "@dev-centr/graphwiki";
 import { getDemoDb } from "./db.ts";
 
 let handleApiFn: ReturnType<typeof createGraphWikiApi> | null = null;
+let handleApiDb: ReturnType<typeof getDemoDb> | null = null;
 
 function getHandleApi() {
-  if (!handleApiFn) {
-    const db = getDemoDb();
+  const db = getDemoDb();
+  if (!handleApiFn || handleApiDb !== db) {
+    handleApiDb = db;
     handleApiFn = createGraphWikiApi({
       db,
       baseConfig: {
@@ -32,7 +34,8 @@ function getHandleApi() {
 }
 
 const middleware: StartMiddleware = async (event, next) => {
-  const apiRes = await getHandleApi()(event.request);
+  const db = getDemoDb();
+  const apiRes = await getHandleApi()(event.request, { db });
   if (apiRes) return apiRes;
   return next();
 };
