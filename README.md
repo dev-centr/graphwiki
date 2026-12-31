@@ -43,4 +43,4 @@ pnpm build
 
 ## License
 
-Source-available under Brand Guardian License 1.0 — No Competing Use — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Source-available under **Brand Guardian License 1.0 — No Competing Use** — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Incorporation into your own non-competing wiki or docs site is permitted; Competing Use and Branding misuse require prior written permission.

@@ -104,7 +104,8 @@
     "assets",
     "DESIGN.md",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
