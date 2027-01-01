@@ -1,5 +1,5 @@
 import type { AnimationItem } from "lottie-web";
-import { createSignal, onCleanup, onSettled } from "solid-js";
+import { createSignal, onSettled } from "solid-js";
 import { HERO_WATER_RIPPLE_LOTTIE } from "./hero-water-ripple.lottie.ts";
 
 /**
@@ -75,7 +75,7 @@ export function HeroWaterRippleBackdrop() {
       }
     })();
 
-    onCleanup(() => {
+    return () => {
       disposed = true;
       if (timer !== undefined) {
         window.clearTimeout(timer);
@@ -90,7 +90,7 @@ export function HeroWaterRippleBackdrop() {
         anim.destroy();
         anim = null;
       }
-    });
+    };
   });
 
   return (

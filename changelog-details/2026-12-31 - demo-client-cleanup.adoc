@@ -1,0 +1,9 @@
+= 2026-12-31
+
+== Demo client stays interactive
+
+The demo wiki stopped responding to clicks after load. Reading preferences and the home-page animations registered cleanup in a place Solid 2 does not allow, which halted client updates. Search navigation also crashed when an article page read server data before that data had finished loading.
+
+* Tabs, search, and sign-in now keep working after the page loads.
+* Color-scheme listening and animation timers still clean up when those views unmount.
+* Opening an article from search waits for the page data instead of stopping the client.

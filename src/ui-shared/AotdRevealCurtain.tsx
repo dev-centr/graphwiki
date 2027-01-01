@@ -1,4 +1,4 @@
-import { createEffect, onCleanup, onSettled } from "solid-js";
+import { createEffect, onSettled } from "solid-js";
 import { CAVEMAN_SEARCH_LOTTIE } from "./caveman-search.lottie.ts";
 
 export interface AotdRevealCurtainProps {
@@ -62,10 +62,10 @@ export function AotdRevealCurtain(props: AotdRevealCurtainProps) {
       }
     })();
 
-    onCleanup(() => {
+    return () => {
       disposed = true;
       destroyAnim();
-    });
+    };
   });
 
   createEffect(

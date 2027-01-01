@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createContext, createSignal, onCleanup, onSettled, useContext, type Accessor } from "solid-js";
+import { createContext, createSignal, onSettled, useContext, type Accessor } from "solid-js";
 
 export type FontSizePref = "0" | "1" | "2";
 export type WidthPref = "1" | "0";
@@ -156,7 +156,7 @@ export function ReadingPrefsProvider(props: { children?: JSX.Element }) {
         }
       };
       mql.addEventListener("change", onChange);
-      onCleanup(() => mql.removeEventListener("change", onChange));
+      return () => mql.removeEventListener("change", onChange);
     }
   });
 

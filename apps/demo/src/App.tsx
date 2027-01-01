@@ -95,9 +95,15 @@ function ArticleSwitch() {
   const isClassic = useIsClassic();
   const params = useParams();
   const ssrArticle = createMemo(() => loadArticleServer(params.slug || "Blue_Whale"));
+  const articleReady = () => {
+    ssrArticle();
+    return true;
+  };
   return (
-    <Show when={isClassic()} fallback={<ArticlePage initialData={ssrArticle()} />}>
-      <ClassicArticlePage initialData={ssrArticle()} />
+    <Show when={articleReady()}>
+      <Show when={isClassic()} fallback={<ArticlePage initialData={ssrArticle()} />}>
+        <ClassicArticlePage initialData={ssrArticle()} />
+      </Show>
     </Show>
   );
 }
@@ -107,8 +113,12 @@ function DisambiguationSwitch() {
   const params = useParams();
   const ssrDisambig = createMemo(() => loadDisambiguationServer(params.term ? decodeURIComponent(params.term) : ""));
   return (
-    <Show when={isClassic()} fallback={<DisambiguationPage initialData={ssrDisambig()} />}>
-      <ClassicDisambiguationPage initialData={ssrDisambig()} />
+    <Show when={ssrDisambig()}>
+      {(data) => (
+        <Show when={isClassic()} fallback={<DisambiguationPage initialData={data()} />}>
+          <ClassicDisambiguationPage initialData={data()} />
+        </Show>
+      )}
     </Show>
   );
 }
@@ -119,8 +129,12 @@ function ExploreSwitch() {
   const focusKey = () => (typeof searchParams.focus === "string" ? searchParams.focus : "");
   const ssrExplore = createMemo(() => loadExploreServer(focusKey()));
   return (
-    <Show when={isClassic()} fallback={<ExplorePage initialExplore={ssrExplore()} />}>
-      <ClassicExplorePage initialExplore={ssrExplore()} />
+    <Show when={ssrExplore()}>
+      {(data) => (
+        <Show when={isClassic()} fallback={<ExplorePage initialExplore={data()} />}>
+          <ClassicExplorePage initialExplore={data()} />
+        </Show>
+      )}
     </Show>
   );
 }

@@ -43,7 +43,7 @@ export default function ExplorePage(props: { initialExplore?: any }) {
   const { config } = useSiteConfig();
   const [searchParams, setSearchParams] = useSearchParams();
   const [slices, setSlices] = createSignal<SliceMeta[]>([]);
-  const [sliceSlug, setSliceSlug] = createSignal<string>(props.initialExplore?.sliceSlug || "overview");
+  const [sliceSlug, setSliceSlug] = createSignal("overview");
   const [sliceTree, setSliceTree] = createSignal<SliceTreeResponse | null>(null);
   const [allNodes, setAllNodes] = createSignal<GraphNodeView[]>([]);
   const [ego, setEgo] = createSignal<EgoGraphResponse | null>(null);

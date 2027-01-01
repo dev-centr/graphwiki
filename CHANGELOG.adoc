@@ -4,6 +4,10 @@
 
 == 2026-12-31
 
+=== Demo client stays interactive
+
+* Reading preferences, home animations, and article search navigation no longer halt the demo after load. Detail: xref:changelog-details/2026-12-31 - demo-client-cleanup.adoc[Demo client stays interactive].
+
 === Unlisted wiki pages
 
 * Editors can mark a page unlisted. The page stays readable by direct link, and it stays off search, the page index, the sitemap, public feeds, and the graph browse tree. Detail: xref:changelog-details/2026-12-31 - unlisted-pages.adoc[Unlisted wiki pages].
