@@ -21,6 +21,7 @@ function toNodeView(row) {
         metadata: parseJson(row.metadata_json, {}),
         page_slug: row.page_slug ? String(row.page_slug) : null,
         page_title: row.page_title ? String(row.page_title) : null,
+        page_hidden: Number(row.page_hidden) === 1,
     };
 }
 export class GraphRepository {
@@ -47,7 +48,7 @@ export class GraphRepository {
     }
     getNodeByKey(nodeKey) {
         const row = this.db
-            .prepare(`SELECT gn.*, p.slug AS page_slug, p.full_title AS page_title
+            .prepare(`SELECT gn.*, p.slug AS page_slug, p.full_title AS page_title, COALESCE(p.is_hidden, 0) AS page_hidden
          FROM graph_nodes gn LEFT JOIN pages p ON p.id = gn.page_id
          WHERE gn.node_key = ?`)
             .get(nodeKey);
@@ -55,7 +56,7 @@ export class GraphRepository {
     }
     getNodeByPageId(pageId) {
         const row = this.db
-            .prepare(`SELECT gn.*, p.slug AS page_slug, p.full_title AS page_title
+            .prepare(`SELECT gn.*, p.slug AS page_slug, p.full_title AS page_title, COALESCE(p.is_hidden, 0) AS page_hidden
          FROM graph_nodes gn LEFT JOIN pages p ON p.id = gn.page_id
          WHERE gn.page_id = ? LIMIT 1`)
             .get(pageId);
@@ -72,10 +73,13 @@ export class GraphRepository {
             conds.push("gn.entry_point_tier = ?");
             params.push(opts.tier);
         }
+        if (!opts.includeHidden) {
+            conds.push("(p.id IS NULL OR COALESCE(p.is_hidden, 0) = 0)");
+        }
         const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
         params.push(Math.min(Math.max(opts.limit ?? 500, 1), 1000));
         const rows = this.db
-            .prepare(`SELECT gn.*, p.slug AS page_slug, p.full_title AS page_title
+            .prepare(`SELECT gn.*, p.slug AS page_slug, p.full_title AS page_title, COALESCE(p.is_hidden, 0) AS page_hidden
          FROM graph_nodes gn LEFT JOIN pages p ON p.id = gn.page_id
          ${where}
          ORDER BY gn.entry_point_tier DESC, gn.display_name ASC LIMIT ?`)
@@ -215,7 +219,7 @@ export class GraphRepository {
     }
     getEgoGraph(nodeKey) {
         const focus = this.getNodeByKey(nodeKey);
-        if (!focus)
+        if (!focus || focus.page_hidden)
             return null;
         const nodes = this.listNodes({ limit: 1000 });
         const nodeById = new Map();

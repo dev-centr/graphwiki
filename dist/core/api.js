@@ -7,6 +7,7 @@ import { renderAtomFeed, renderRssFeed } from "./feeds.js";
 import { getDisambiguatedByForPage, getDisambiguationEntriesForPage, groupEntriesByKind, isPageDisambiguation, listDisambiguationPages, resolveDisambiguationTerm, stripDisambiguationSuffix, } from "./disambiguation.js";
 import { getArticleOfTheDay } from "./featured-daily.js";
 import { GraphRepository } from "./graph.js";
+import { pageIsHidden, viewerCanManageHidden } from "./visibility.js";
 import { AdminNotifier } from "./notifier.js";
 import { beginOAuthAuthorization, buildOAuthStateCookie, clearOAuthStateCookie, completeOAuthSignup, exchangeOAuthCallback, findOAuthProvider, getPendingOAuthSignup, getPublicOAuthProviders, handleOAuthIdentity, OAuthSignupError, readOAuthStateCookie, } from "./oauth.js";
 import { extractPageMetadataFromRow, parseKeywords, serializeAuthorCredit, } from "./metadata.js";
@@ -116,7 +117,7 @@ export function createGraphWikiApi(defaults) {
             });
         }
         if (path === "/sitemap.xml") {
-            const pages = db.prepare("SELECT slug, updated_at FROM pages WHERE is_deleted = 0").all();
+            const pages = db.prepare("SELECT slug, updated_at FROM pages WHERE is_deleted = 0 AND COALESCE(is_hidden, 0) = 0").all();
             const baseOrigin = pubUrl.replace(/\/$/, "");
             const staticUrls = (defaults?.staticSitemapPaths ?? ["/", "/about", "/explore", "/federation", "/disambiguation"])
                 .map((p) => `  <url><loc>${baseOrigin}${p}</loc></url>`)
@@ -250,7 +251,7 @@ export function createGraphWikiApi(defaults) {
             const dateParam = url.searchParams.get("date") || undefined;
             const articleOfTheDay = getArticleOfTheDay(db, dateParam);
             const stats = {
-                pages: db.prepare("SELECT COUNT(*) AS c FROM pages WHERE is_deleted = 0").get().c,
+                pages: db.prepare("SELECT COUNT(*) AS c FROM pages WHERE is_deleted = 0 AND COALESCE(is_hidden, 0) = 0").get().c,
                 nodes: db.prepare("SELECT COUNT(*) AS c FROM graph_nodes").get().c,
                 edges: db.prepare("SELECT COUNT(*) AS c FROM graph_edges").get().c,
                 claims: db.prepare("SELECT COUNT(*) AS c FROM claim_provenance").get().c,
@@ -260,7 +261,7 @@ export function createGraphWikiApi(defaults) {
             const featured = db
                 .prepare(`SELECT p.slug, p.title, p.summary, p.categories_json, gn.node_key, gn.entity_kind
              FROM graph_nodes gn JOIN pages p ON p.id = gn.page_id
-             WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0
+             WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0
                AND COALESCE(p.is_disambiguation, 0) = 0 AND gn.entity_kind != 'disambiguation'
              ORDER BY gn.entry_point_tier DESC, p.title ASC LIMIT 12`)
                 .all().map((r) => ({ ...r, categories: JSON.parse(r.categories_json || "[]") }));
@@ -268,6 +269,7 @@ export function createGraphWikiApi(defaults) {
                 .prepare(`SELECT pc.*, gn.node_key, gn.display_name, p.slug AS page_slug
            FROM claim_provenance pc JOIN graph_nodes gn ON gn.id = pc.node_id
            LEFT JOIN pages p ON p.id = gn.page_id
+           WHERE p.id IS NULL OR COALESCE(p.is_hidden, 0) = 0
            ORDER BY pc.id DESC LIMIT 6`)
                 .all();
             return json({ stats, articleOfTheDay, featured, recentClaims, slices: graph.listSlices() }, 200, {
@@ -286,8 +288,10 @@ export function createGraphWikiApi(defaults) {
                 .prepare(`SELECT p.slug, p.title, p.summary, p.categories_json, p.is_disambiguation, gn.node_key, gn.entity_kind
            FROM pages_fts JOIN pages p ON p.slug = pages_fts.slug
            LEFT JOIN graph_nodes gn ON gn.page_id = p.id
-           WHERE pages_fts MATCH ? AND p.is_deleted = 0 LIMIT 20`)
-                .all(ftsQ);
+           WHERE pages_fts MATCH ? AND p.is_deleted = 0
+             AND (? = 1 OR COALESCE(p.is_hidden, 0) = 0)
+           LIMIT 20`)
+                .all(ftsQ, viewerCanManageHidden(auth.role) ? 1 : 0);
             return json({
                 results: rows.map((r) => ({
                     ...r,
@@ -308,11 +312,19 @@ export function createGraphWikiApi(defaults) {
         // --- Pages ---
         if (path === "/api/v1/pages" && method === "GET") {
             const rows = db
-                .prepare(`SELECT p.slug, p.title, p.summary, p.categories_json, p.updated_at, gn.node_key, gn.entity_kind, gn.entry_point_tier
+                .prepare(`SELECT p.slug, p.title, p.summary, p.categories_json, p.updated_at, p.is_hidden, gn.node_key, gn.entity_kind, gn.entry_point_tier
            FROM pages p LEFT JOIN graph_nodes gn ON gn.page_id = p.id
-           WHERE p.is_deleted = 0 ORDER BY p.title ASC`)
-                .all();
-            return json({ pages: rows.map((r) => ({ ...r, categories: JSON.parse(r.categories_json || "[]") })) });
+           WHERE p.is_deleted = 0
+             AND (? = 1 OR COALESCE(p.is_hidden, 0) = 0)
+           ORDER BY p.title ASC`)
+                .all(viewerCanManageHidden(auth.role) ? 1 : 0);
+            return json({
+                pages: rows.map((r) => ({
+                    ...r,
+                    is_hidden: pageIsHidden(r),
+                    categories: JSON.parse(r.categories_json || "[]"),
+                })),
+            });
         }
         const pageHistoryMatch = path.match(/^\/api\/v1\/pages\/([^/]+)\/history$/);
         if (pageHistoryMatch && method === "GET") {
@@ -389,6 +401,7 @@ export function createGraphWikiApi(defaults) {
                         ...page,
                         uuid,
                         is_disambiguation: isDisambig,
+                        is_hidden: pageIsHidden(page),
                         categories,
                         raw_content: raw,
                         rendered_html: rendered.html,
@@ -415,7 +428,7 @@ export function createGraphWikiApi(defaults) {
                         }
                         : null,
                     disambiguatedBy: !isDisambig ? getDisambiguatedByForPage(db, Number(page.id), String(page.slug)) : [],
-                });
+                }, 200, pageIsHidden(page) ? { "X-Robots-Tag": "noindex, nofollow" } : undefined);
             }
             if (method === "PUT") {
                 if (auth.role !== "admin" && auth.role !== "editor") {
@@ -481,6 +494,7 @@ export function createGraphWikiApi(defaults) {
                         /\(disambiguation\)$/i.test(title) ||
                         mergedCategories.some((c) => c.trim().toLowerCase() === "disambiguation") ||
                         Number(existing?.is_disambiguation) === 1);
+                const nextIsHidden = body.isHidden !== undefined ? Boolean(body.isHidden) : Number(existing?.is_hidden) === 1;
                 const newBytes = Buffer.byteLength(content);
                 const prevBytes = existing?.latest_rev_id
                     ? Number(db.prepare("SELECT size_bytes FROM revisions WHERE id = ?").get(existing.latest_rev_id)?.size_bytes || 0)
@@ -490,9 +504,9 @@ export function createGraphWikiApi(defaults) {
                     const revRes = db
                         .prepare("INSERT INTO revisions (page_id, parent_rev_id, content_model, raw_content, summary, author_name, author_id, agent_harness, agent_model, size_bytes, size_delta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                         .run(existing.id, existing.latest_rev_id, requestedFormat, content, body.summary || "Updated", auth.username, auth.id, resolvedHarness, resolvedModel, newBytes, sizeDelta);
-                    db.prepare(`UPDATE pages SET title = ?, full_title = ?, content_model = ?, is_disambiguation = ?, latest_rev_id = ?, rendered_html = ?, rendered_toc_json = ?, plain_text = ?, categories_json = ?,
+                    db.prepare(`UPDATE pages SET title = ?, full_title = ?, content_model = ?, is_disambiguation = ?, is_hidden = ?, latest_rev_id = ?, rendered_html = ?, rendered_toc_json = ?, plain_text = ?, categories_json = ?,
              description = ?, audience = ?, usage_context = ?, status = ?, diataxis = ?, doc_type = ?, keywords_json = ?, orig_author_json = ?, orig_created_at = ?, canonical_docs_url = ?,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`).run(title, title, requestedFormat, nextIsDisambig ? 1 : 0, revRes.lastInsertRowid, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, JSON.stringify(mergedCategories), mergedDescription, mergedAudience, mergedUsageContext, mergedStatus, mergedDiataxis, mergedDocType, JSON.stringify(mergedKeywords), origAuthorJson, origCreatedAt, mergedCanonicalUrl, existing.id);
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`).run(title, title, requestedFormat, nextIsDisambig ? 1 : 0, nextIsHidden ? 1 : 0, revRes.lastInsertRowid, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, JSON.stringify(mergedCategories), mergedDescription, mergedAudience, mergedUsageContext, mergedStatus, mergedDiataxis, mergedDocType, JSON.stringify(mergedKeywords), origAuthorJson, origCreatedAt, mergedCanonicalUrl, existing.id);
                     db.prepare("DELETE FROM pages_fts WHERE slug = ?").run(slug);
                     db.prepare("INSERT INTO pages_fts (slug, title, categories, body) VALUES (?, ?, ?, ?)").run(slug, title, ftsCats, rendered.plainText);
                     const uuid = fed.ensurePageIdentity(existing.id, slug).pageUuid;
@@ -504,14 +518,15 @@ export function createGraphWikiApi(defaults) {
                         uuid,
                         contentModel: requestedFormat,
                         isDisambiguation: nextIsDisambig,
+                        isHidden: nextIsHidden,
                         metadata: extractPageMetadataFromRow(updatedRow),
                     });
                 }
                 const ins = db
-                    .prepare(`INSERT INTO pages (title, full_title, slug, content_model, is_disambiguation, rendered_html, rendered_toc_json, plain_text, categories_json, summary,
+                    .prepare(`INSERT INTO pages (title, full_title, slug, content_model, is_disambiguation, is_hidden, rendered_html, rendered_toc_json, plain_text, categories_json, summary,
              description, audience, usage_context, status, diataxis, doc_type, keywords_json, orig_author_json, orig_created_at, canonical_docs_url)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-                    .run(title, title, slug, requestedFormat, nextIsDisambig ? 1 : 0, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, JSON.stringify(mergedCategories), body.summary || "", mergedDescription, mergedAudience, mergedUsageContext, mergedStatus, mergedDiataxis, mergedDocType, JSON.stringify(mergedKeywords), origAuthorJson, origCreatedAt, mergedCanonicalUrl);
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+                    .run(title, title, slug, requestedFormat, nextIsDisambig ? 1 : 0, nextIsHidden ? 1 : 0, rendered.html, JSON.stringify(rendered.toc), rendered.plainText, JSON.stringify(mergedCategories), body.summary || "", mergedDescription, mergedAudience, mergedUsageContext, mergedStatus, mergedDiataxis, mergedDocType, JSON.stringify(mergedKeywords), origAuthorJson, origCreatedAt, mergedCanonicalUrl);
                 const rev = db
                     .prepare("INSERT INTO revisions (page_id, content_model, raw_content, summary, author_name, author_id, agent_harness, agent_model, size_bytes, size_delta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                     .run(ins.lastInsertRowid, requestedFormat, content, body.summary || "Initial revision", auth.username, auth.id, resolvedHarness, resolvedModel, newBytes, newBytes);
@@ -526,6 +541,7 @@ export function createGraphWikiApi(defaults) {
                     uuid,
                     contentModel: requestedFormat,
                     isDisambiguation: nextIsDisambig,
+                    isHidden: nextIsHidden,
                     metadata: extractPageMetadataFromRow(createdRow),
                 }, 201);
             }
@@ -625,7 +641,8 @@ export function createGraphWikiApi(defaults) {
         }
         // --- Federation v1.1 ---
         const baseOrigin = pubUrl.replace(/\/$/, "");
-        const toFeedItems = (events) => events.map((ev) => ({
+        const hiddenSlugs = new Set(db.prepare("SELECT slug FROM pages WHERE COALESCE(is_hidden, 0) = 1").all().map((row) => row.slug));
+        const toFeedItems = (events) => events.filter((ev) => !ev.slug || !hiddenSlugs.has(String(ev.slug))).map((ev) => ({
             id: `urn:graphwiki:event:${ev.cursor ?? ev.id}`,
             title: `${ev.event_type}: ${ev.title || ev.slug || ev.entity_uuid || "update"}`,
             link: ev.slug ? `${baseOrigin}/wiki/${encodeURIComponent(ev.slug)}` : baseOrigin,
@@ -642,7 +659,8 @@ export function createGraphWikiApi(defaults) {
         }
         if (path === "/api/v1/federation/uuid-map/changes" && method === "GET") {
             const since = Number(url.searchParams.get("since") || 0);
-            return json({ changes: fed.listChangeEvents({ since }), latestCursor: fed.getLatestCursor() });
+            const changes = fed.listChangeEvents({ since }).filter((ev) => !ev.slug || !hiddenSlugs.has(String(ev.slug)));
+            return json({ changes, latestCursor: fed.getLatestCursor() });
         }
         if (path === "/feeds/uuid-map.atom" && method === "GET") {
             const xml = renderAtomFeed({

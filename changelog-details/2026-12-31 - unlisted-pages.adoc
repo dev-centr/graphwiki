@@ -1,0 +1,10 @@
+= 2026-12-31
+
+== Unlisted wiki pages
+
+An editor or admin can mark a page unlisted.
+
+* Anyone who has the page link can still read it. The page is not password-protected.
+* Search, the page list, the sitemap, recent-change feeds, the federation UUID map, the federation manifest, and graph browse omit unlisted pages for signed-out readers.
+* Signed-in editors and admins can still find unlisted pages in search and the page list.
+* Unlisted pages send `noindex, nofollow`, so a shared link is less likely to land in a public search index.

@@ -34,6 +34,7 @@ export interface GraphNodeView {
   metadata: Record<string, unknown>;
   page_slug: string | null;
   page_title: string | null;
+  page_hidden: boolean;
 }
 
 export interface SliceTreeNode {
@@ -75,6 +76,7 @@ function toNodeView(row: any): GraphNodeView {
     metadata: parseJson<Record<string, unknown>>(row.metadata_json, {}),
     page_slug: row.page_slug ? String(row.page_slug) : null,
     page_title: row.page_title ? String(row.page_title) : null,
+    page_hidden: Number(row.page_hidden) === 1,
   };
 }
 
@@ -128,7 +130,7 @@ export class GraphRepository {
   getNodeByKey(nodeKey: string): GraphNodeView | null {
     const row = this.db
       .prepare(
-        `SELECT gn.*, p.slug AS page_slug, p.full_title AS page_title
+        `SELECT gn.*, p.slug AS page_slug, p.full_title AS page_title, COALESCE(p.is_hidden, 0) AS page_hidden
          FROM graph_nodes gn LEFT JOIN pages p ON p.id = gn.page_id
          WHERE gn.node_key = ?`
       )
@@ -139,7 +141,7 @@ export class GraphRepository {
   getNodeByPageId(pageId: number): GraphNodeView | null {
     const row = this.db
       .prepare(
-        `SELECT gn.*, p.slug AS page_slug, p.full_title AS page_title
+        `SELECT gn.*, p.slug AS page_slug, p.full_title AS page_title, COALESCE(p.is_hidden, 0) AS page_hidden
          FROM graph_nodes gn LEFT JOIN pages p ON p.id = gn.page_id
          WHERE gn.page_id = ? LIMIT 1`
       )
@@ -147,7 +149,7 @@ export class GraphRepository {
     return row ? toNodeView(row) : null;
   }
 
-  listNodes(opts: { kind?: string; tier?: number; limit?: number } = {}): GraphNodeView[] {
+  listNodes(opts: { kind?: string; tier?: number; limit?: number; includeHidden?: boolean } = {}): GraphNodeView[] {
     const conds: string[] = [];
     const params: any[] = [];
     if (opts.kind) {
@@ -158,11 +160,14 @@ export class GraphRepository {
       conds.push("gn.entry_point_tier = ?");
       params.push(opts.tier);
     }
+    if (!opts.includeHidden) {
+      conds.push("(p.id IS NULL OR COALESCE(p.is_hidden, 0) = 0)");
+    }
     const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
     params.push(Math.min(Math.max(opts.limit ?? 500, 1), 1000));
     const rows = this.db
       .prepare(
-        `SELECT gn.*, p.slug AS page_slug, p.full_title AS page_title
+        `SELECT gn.*, p.slug AS page_slug, p.full_title AS page_title, COALESCE(p.is_hidden, 0) AS page_hidden
          FROM graph_nodes gn LEFT JOIN pages p ON p.id = gn.page_id
          ${where}
          ORDER BY gn.entry_point_tier DESC, gn.display_name ASC LIMIT ?`
@@ -343,7 +348,7 @@ export class GraphRepository {
 
   getEgoGraph(nodeKey: string) {
     const focus = this.getNodeByKey(nodeKey);
-    if (!focus) return null;
+    if (!focus || focus.page_hidden) return null;
 
     const nodes = this.listNodes({ limit: 1000 });
     const nodeById = new Map<number, GraphNodeView>();

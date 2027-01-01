@@ -940,6 +940,59 @@ test("Disambiguation pages, inbound hatnotes, dynamic lookup, aliases, and AotD 
     const createdClaim = await okClaim.json();
     assert.equal(createdClaim.claim.verification_status, "verified");
 
+    // Unlisted pages stay readable by direct link and stay out of public indexes
+    const hiddenPut = await api(
+      new Request("http://ocean.test/api/v1/pages/Shelter_Intake_Notes", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({
+          title: "Shelter Intake Notes",
+          content: "Call the shelter desk before sharing this page.",
+          isHidden: true,
+          summary: "Unlisted resource",
+        }),
+      })
+    );
+    assert.equal(hiddenPut.status, 201);
+    assert.equal((await hiddenPut.json()).isHidden, true);
+
+    const hiddenGet = await api(new Request("http://ocean.test/api/v1/pages/Shelter_Intake_Notes"));
+    assert.equal(hiddenGet.status, 200);
+    assert.equal(hiddenGet.headers.get("X-Robots-Tag"), "noindex, nofollow");
+    const hiddenPage = await hiddenGet.json();
+    assert.equal(hiddenPage.page.is_hidden, true);
+    assert.match(hiddenPage.page.raw_content, /shelter desk/);
+
+    const publicSearch = await (await api(new Request("http://ocean.test/api/v1/search?q=Shelter"))).json();
+    assert.equal(publicSearch.results.some((r) => r.slug === "Shelter_Intake_Notes"), false);
+
+    const editorSearch = await (
+      await api(new Request("http://ocean.test/api/v1/search?q=Shelter", { headers }))
+    ).json();
+    assert.equal(editorSearch.results.some((r) => r.slug === "Shelter_Intake_Notes"), true);
+
+    const publicList = await (await api(new Request("http://ocean.test/api/v1/pages"))).json();
+    assert.equal(publicList.pages.some((p) => p.slug === "Shelter_Intake_Notes"), false);
+
+    const editorList = await (await api(new Request("http://ocean.test/api/v1/pages", { headers }))).json();
+    assert.equal(editorList.pages.some((p) => p.slug === "Shelter_Intake_Notes" && p.is_hidden), true);
+
+    const sitemap = await (await api(new Request("http://ocean.test/sitemap.xml"))).text();
+    assert.equal(sitemap.includes("Shelter_Intake_Notes"), false);
+    assert.equal(sitemap.includes("/wiki/Blue_Whale"), true);
+
+    const publicChanges = await (await api(new Request("http://ocean.test/api/v1/federation/uuid-map/changes?since=0"))).json();
+    assert.equal(publicChanges.changes.some((ev) => ev.slug === "Shelter_Intake_Notes"), false);
+
+    const rss = await (await api(new Request("http://ocean.test/feeds/changes.rss"))).text();
+    assert.equal(rss.includes("Shelter_Intake_Notes"), false);
+
+    const uuidMap = await (await api(new Request("http://ocean.test/api/v1/federation/uuid-map"))).json();
+    assert.equal((uuidMap.map?.entries || []).some((p) => p.slug === "Shelter_Intake_Notes"), false);
+
+    const graphNodes = await (await api(new Request("http://ocean.test/api/v1/graph/nodes"))).json();
+    assert.equal((graphNodes.nodes || []).some((n) => n.page_slug === "Shelter_Intake_Notes"), false);
+
     // 8. Article of the Day never picks a disambiguation page across 30 days
     for (let day = 1; day <= 30; day++) {
       const dateStr = `2026-11-${String(day).padStart(2, "0")}`;

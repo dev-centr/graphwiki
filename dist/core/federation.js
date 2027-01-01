@@ -230,13 +230,13 @@ export class FederationService {
         const coreModelVersion = this.getCoreModelVersion();
         const latestCursor = this.getLatestCursor();
         const pages = this.db
-            .prepare(`SELECT p.id, p.slug, p.full_title, p.is_deleted, p.is_redirect, p.updated_at, gn.node_key, gn.entity_kind
+            .prepare(`SELECT p.id, p.slug, p.full_title, p.is_deleted, p.is_hidden, p.is_redirect, p.updated_at, gn.node_key, gn.entity_kind
          FROM pages p LEFT JOIN graph_nodes gn ON gn.page_id = p.id
          ORDER BY p.id ASC`)
             .all();
         const entries = [];
         for (const p of pages) {
-            if (p.is_redirect)
+            if (p.is_redirect || Number(p.is_hidden) === 1)
                 continue;
             const ident = this.ensurePageIdentity(Number(p.id), String(p.slug));
             entries.push({
@@ -304,6 +304,13 @@ export class FederationService {
         }));
     }
     async dispatchWebhooksForEvent(event, fetchImpl = fetch) {
+        const hiddenSlug = [event?.slug, event?.old_slug].find((slug) => {
+            if (!slug)
+                return false;
+            return Boolean(this.db.prepare("SELECT 1 AS ok FROM pages WHERE slug = ? AND COALESCE(is_hidden, 0) = 1").get(String(slug)));
+        });
+        if (hiddenSlug)
+            return { delivered: 0, failed: 0 };
         const subs = this.db
             .prepare("SELECT id, callback_url, topics_json, secret, consecutive_failures FROM webhook_subscriptions WHERE status = 'active'")
             .all();
@@ -989,8 +996,14 @@ export class FederationService {
     buildLocalManifest(publicUrl, siteName) {
         const base = normalizeBaseUrl(publicUrl);
         const coreModelVersion = this.getCoreModelVersion();
-        const pages = this.db.prepare("SELECT id, slug, full_title FROM pages WHERE is_deleted = 0 AND is_redirect = 0 ORDER BY full_title ASC").all();
-        const nodes = this.db.prepare("SELECT node_key, display_name, entity_kind, entry_point_tier FROM graph_nodes ORDER BY display_name ASC").all();
+        const pages = this.db.prepare("SELECT id, slug, full_title FROM pages WHERE is_deleted = 0 AND COALESCE(is_hidden, 0) = 0 AND is_redirect = 0 ORDER BY full_title ASC").all();
+        const nodes = this.db
+            .prepare(`SELECT gn.node_key, gn.display_name, gn.entity_kind, gn.entry_point_tier
+         FROM graph_nodes gn
+         LEFT JOIN pages p ON p.id = gn.page_id
+         WHERE p.id IS NULL OR COALESCE(p.is_hidden, 0) = 0
+         ORDER BY gn.display_name ASC`)
+            .all();
         return {
             protocolVersion: "1.1",
             coreModelVersion,

@@ -21,7 +21,7 @@ export async function loadOverviewServer() {
   const graph = new GraphRepository(db);
   const articleOfTheDay = getArticleOfTheDay(db);
   const stats = {
-    pages: Number((db.prepare("SELECT COUNT(*) AS c FROM pages WHERE is_deleted = 0").get() as any).c),
+    pages: Number((db.prepare("SELECT COUNT(*) AS c FROM pages WHERE is_deleted = 0 AND COALESCE(is_hidden, 0) = 0").get() as any).c),
     nodes: Number((db.prepare("SELECT COUNT(*) AS c FROM graph_nodes").get() as any).c),
     edges: Number((db.prepare("SELECT COUNT(*) AS c FROM graph_edges").get() as any).c),
     claims: Number((db.prepare("SELECT COUNT(*) AS c FROM claim_provenance").get() as any).c),
@@ -35,7 +35,7 @@ export async function loadOverviewServer() {
       .prepare(
         `SELECT p.slug, p.title, p.summary, p.categories_json, gn.node_key, gn.entity_kind
          FROM graph_nodes gn JOIN pages p ON p.id = gn.page_id
-         WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0
+         WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0
            AND COALESCE(p.is_disambiguation, 0) = 0 AND gn.entity_kind != 'disambiguation'
          ORDER BY gn.entry_point_tier DESC, p.title ASC LIMIT 12`
       )
@@ -46,6 +46,7 @@ export async function loadOverviewServer() {
       `SELECT pc.*, gn.node_key, gn.display_name, p.slug AS page_slug
        FROM claim_provenance pc JOIN graph_nodes gn ON gn.id = pc.node_id
        LEFT JOIN pages p ON p.id = gn.page_id
+       WHERE p.id IS NULL OR COALESCE(p.is_hidden, 0) = 0
        ORDER BY pc.id DESC LIMIT 6`
     )
     .all() as any[];
@@ -106,6 +107,7 @@ export async function loadArticleServer(slug: string) {
       summary: String(page.summary || ""),
       content_model: String(page.content_model || "markdown"),
       is_disambiguation: isDisambig,
+      is_hidden: Number(page.is_hidden) === 1,
       rendered_html: rendered.html,
       toc: rendered.toc,
       categories,
@@ -183,7 +185,7 @@ export async function loadShellServer() {
       .prepare(
         `SELECT p.slug, p.title, p.categories_json
          FROM graph_nodes gn JOIN pages p ON p.id = gn.page_id
-         WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0
+         WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0
            AND COALESCE(p.is_disambiguation, 0) = 0 AND gn.entity_kind != 'disambiguation'
          ORDER BY gn.entry_point_tier DESC, p.title ASC LIMIT 12`
       )

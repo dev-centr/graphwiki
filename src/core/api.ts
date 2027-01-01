@@ -37,6 +37,7 @@ import {
 } from "./disambiguation.ts";
 import { getArticleOfTheDay } from "./featured-daily.ts";
 import { GraphRepository } from "./graph.ts";
+import { pageIsHidden, viewerCanManageHidden } from "./visibility.ts";
 import { AdminNotifier } from "./notifier.ts";
 import {
   beginOAuthAuthorization,
@@ -196,7 +197,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
     }
 
     if (path === "/sitemap.xml") {
-      const pages = db.prepare("SELECT slug, updated_at FROM pages WHERE is_deleted = 0").all() as any[];
+      const pages = db.prepare("SELECT slug, updated_at FROM pages WHERE is_deleted = 0 AND COALESCE(is_hidden, 0) = 0").all() as any[];
       const baseOrigin = pubUrl.replace(/\/$/, "");
       const staticUrls = (defaults?.staticSitemapPaths ?? ["/", "/about", "/explore", "/federation", "/disambiguation"])
         .map((p) => `  <url><loc>${baseOrigin}${p}</loc></url>`)
@@ -359,7 +360,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
       const dateParam = url.searchParams.get("date") || undefined;
       const articleOfTheDay = getArticleOfTheDay(db, dateParam);
       const stats = {
-        pages: (db.prepare("SELECT COUNT(*) AS c FROM pages WHERE is_deleted = 0").get() as any).c,
+        pages: (db.prepare("SELECT COUNT(*) AS c FROM pages WHERE is_deleted = 0 AND COALESCE(is_hidden, 0) = 0").get() as any).c,
         nodes: (db.prepare("SELECT COUNT(*) AS c FROM graph_nodes").get() as any).c,
         edges: (db.prepare("SELECT COUNT(*) AS c FROM graph_edges").get() as any).c,
         claims: (db.prepare("SELECT COUNT(*) AS c FROM claim_provenance").get() as any).c,
@@ -371,7 +372,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
           .prepare(
             `SELECT p.slug, p.title, p.summary, p.categories_json, gn.node_key, gn.entity_kind
              FROM graph_nodes gn JOIN pages p ON p.id = gn.page_id
-             WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0
+             WHERE gn.entry_point_tier >= 1 AND p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0
                AND COALESCE(p.is_disambiguation, 0) = 0 AND gn.entity_kind != 'disambiguation'
              ORDER BY gn.entry_point_tier DESC, p.title ASC LIMIT 12`
           )
@@ -382,6 +383,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
           `SELECT pc.*, gn.node_key, gn.display_name, p.slug AS page_slug
            FROM claim_provenance pc JOIN graph_nodes gn ON gn.id = pc.node_id
            LEFT JOIN pages p ON p.id = gn.page_id
+           WHERE p.id IS NULL OR COALESCE(p.is_hidden, 0) = 0
            ORDER BY pc.id DESC LIMIT 6`
         )
         .all();
@@ -401,9 +403,11 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
           `SELECT p.slug, p.title, p.summary, p.categories_json, p.is_disambiguation, gn.node_key, gn.entity_kind
            FROM pages_fts JOIN pages p ON p.slug = pages_fts.slug
            LEFT JOIN graph_nodes gn ON gn.page_id = p.id
-           WHERE pages_fts MATCH ? AND p.is_deleted = 0 LIMIT 20`
+           WHERE pages_fts MATCH ? AND p.is_deleted = 0
+             AND (? = 1 OR COALESCE(p.is_hidden, 0) = 0)
+           LIMIT 20`
         )
-        .all(ftsQ) as any[];
+        .all(ftsQ, viewerCanManageHidden(auth.role) ? 1 : 0) as any[];
       return json({
         results: rows.map((r) => ({
           ...r,
@@ -427,12 +431,20 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
     if (path === "/api/v1/pages" && method === "GET") {
       const rows = db
         .prepare(
-          `SELECT p.slug, p.title, p.summary, p.categories_json, p.updated_at, gn.node_key, gn.entity_kind, gn.entry_point_tier
+          `SELECT p.slug, p.title, p.summary, p.categories_json, p.updated_at, p.is_hidden, gn.node_key, gn.entity_kind, gn.entry_point_tier
            FROM pages p LEFT JOIN graph_nodes gn ON gn.page_id = p.id
-           WHERE p.is_deleted = 0 ORDER BY p.title ASC`
+           WHERE p.is_deleted = 0
+             AND (? = 1 OR COALESCE(p.is_hidden, 0) = 0)
+           ORDER BY p.title ASC`
         )
-        .all() as any[];
-      return json({ pages: rows.map((r) => ({ ...r, categories: JSON.parse(r.categories_json || "[]") })) });
+        .all(viewerCanManageHidden(auth.role) ? 1 : 0) as any[];
+      return json({
+        pages: rows.map((r) => ({
+          ...r,
+          is_hidden: pageIsHidden(r),
+          categories: JSON.parse(r.categories_json || "[]"),
+        })),
+      });
     }
 
     const pageHistoryMatch = path.match(/^\/api\/v1\/pages\/([^/]+)\/history$/);
@@ -515,6 +527,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
             ...page,
             uuid,
             is_disambiguation: isDisambig,
+            is_hidden: pageIsHidden(page),
             categories,
             raw_content: raw,
             rendered_html: rendered.html,
@@ -541,7 +554,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
               }
             : null,
           disambiguatedBy: !isDisambig ? getDisambiguatedByForPage(db, Number(page.id), String(page.slug)) : [],
-        });
+        }, 200, pageIsHidden(page) ? { "X-Robots-Tag": "noindex, nofollow" } : undefined);
       }
 
       if (method === "PUT") {
@@ -554,6 +567,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
           summary?: string;
           contentModel?: string;
           isDisambiguation?: boolean;
+          isHidden?: boolean;
           metadata?: PageContextMetadata;
           harness?: string;
           model?: string;
@@ -619,6 +633,8 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
                   mergedCategories.some((c: string) => c.trim().toLowerCase() === "disambiguation") ||
                   Number(existing?.is_disambiguation) === 1
               );
+        const nextIsHidden =
+          body.isHidden !== undefined ? Boolean(body.isHidden) : Number(existing?.is_hidden) === 1;
         const newBytes = Buffer.byteLength(content);
         const prevBytes = existing?.latest_rev_id
           ? Number((db.prepare("SELECT size_bytes FROM revisions WHERE id = ?").get(existing.latest_rev_id) as { size_bytes?: number } | undefined)?.size_bytes || 0)
@@ -644,7 +660,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
               sizeDelta
             );
           db.prepare(
-            `UPDATE pages SET title = ?, full_title = ?, content_model = ?, is_disambiguation = ?, latest_rev_id = ?, rendered_html = ?, rendered_toc_json = ?, plain_text = ?, categories_json = ?,
+            `UPDATE pages SET title = ?, full_title = ?, content_model = ?, is_disambiguation = ?, is_hidden = ?, latest_rev_id = ?, rendered_html = ?, rendered_toc_json = ?, plain_text = ?, categories_json = ?,
              description = ?, audience = ?, usage_context = ?, status = ?, diataxis = ?, doc_type = ?, keywords_json = ?, orig_author_json = ?, orig_created_at = ?, canonical_docs_url = ?,
              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?`
           ).run(
@@ -652,6 +668,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
             title,
             requestedFormat,
             nextIsDisambig ? 1 : 0,
+            nextIsHidden ? 1 : 0,
             revRes.lastInsertRowid,
             rendered.html,
             JSON.stringify(rendered.toc),
@@ -685,14 +702,15 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
             uuid,
             contentModel: requestedFormat,
             isDisambiguation: nextIsDisambig,
+            isHidden: nextIsHidden,
             metadata: extractPageMetadataFromRow(updatedRow),
           });
         }
         const ins = db
           .prepare(
-            `INSERT INTO pages (title, full_title, slug, content_model, is_disambiguation, rendered_html, rendered_toc_json, plain_text, categories_json, summary,
+            `INSERT INTO pages (title, full_title, slug, content_model, is_disambiguation, is_hidden, rendered_html, rendered_toc_json, plain_text, categories_json, summary,
              description, audience, usage_context, status, diataxis, doc_type, keywords_json, orig_author_json, orig_created_at, canonical_docs_url)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
           )
           .run(
             title,
@@ -700,6 +718,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
             slug,
             requestedFormat,
             nextIsDisambig ? 1 : 0,
+            nextIsHidden ? 1 : 0,
             rendered.html,
             JSON.stringify(rendered.toc),
             rendered.plainText,
@@ -731,6 +750,7 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
             uuid,
             contentModel: requestedFormat,
             isDisambiguation: nextIsDisambig,
+            isHidden: nextIsHidden,
             metadata: extractPageMetadataFromRow(createdRow),
           },
           201
@@ -846,8 +866,11 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
 
     // --- Federation v1.1 ---
     const baseOrigin = pubUrl.replace(/\/$/, "");
+    const hiddenSlugs = new Set(
+      (db.prepare("SELECT slug FROM pages WHERE COALESCE(is_hidden, 0) = 1").all() as Array<{ slug: string }>).map((row) => row.slug)
+    );
     const toFeedItems = (events: any[]) =>
-      events.map((ev) => ({
+      events.filter((ev) => !ev.slug || !hiddenSlugs.has(String(ev.slug))).map((ev) => ({
         id: `urn:graphwiki:event:${ev.cursor ?? ev.id}`,
         title: `${ev.event_type}: ${ev.title || ev.slug || ev.entity_uuid || "update"}`,
         link: ev.slug ? `${baseOrigin}/wiki/${encodeURIComponent(ev.slug)}` : baseOrigin,
@@ -863,7 +886,10 @@ export function createGraphWikiApi(defaults?: GraphWikiApiOptions) {
     }
     if (path === "/api/v1/federation/uuid-map/changes" && method === "GET") {
       const since = Number(url.searchParams.get("since") || 0);
-      return json({ changes: fed.listChangeEvents({ since }), latestCursor: fed.getLatestCursor() });
+      const changes = (fed.listChangeEvents({ since }) as Array<{ slug?: string | null }>).filter(
+        (ev) => !ev.slug || !hiddenSlugs.has(String(ev.slug))
+      );
+      return json({ changes, latestCursor: fed.getLatestCursor() });
     }
     if (path === "/feeds/uuid-map.atom" && method === "GET") {
       const xml = renderAtomFeed({

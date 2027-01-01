@@ -32,7 +32,7 @@ export default function ArticlePage(props: { initialData?: any }) {
   const [data, setData] = createSignal<any>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [slices, setSlices] = createSignal<Array<{ slug: string; name: string }>>([]);
-  const [activeSlice, setActiveSlice] = createSignal<string>(props.initialData?.initialSliceSlug || "overview");
+  const [activeSlice, setActiveSlice] = createSignal("overview");
   const [sliceTree, setSliceTree] = createSignal<SliceTreeResponse | null>(null);
   const [history, setHistory] = createSignal<any[]>([]);
   const [historySlug, setHistorySlug] = createSignal<string | null>(null);
@@ -57,6 +57,7 @@ export default function ArticlePage(props: { initialData?: any }) {
   const [editBody, setEditBody] = createSignal("");
   const [editFormat, setEditFormat] = createSignal<DocumentFormat>("markdown");
   const [editIsDisambiguation, setEditIsDisambiguation] = createSignal(false);
+  const [editIsHidden, setEditIsHidden] = createSignal(false);
   const [editSummary, setEditSummary] = createSignal("");
   const [saveMsg, setSaveMsg] = createSignal<string | null>(null);
   const [disambigFilter, setDisambigFilter] = createSignal("");
@@ -81,6 +82,7 @@ export default function ArticlePage(props: { initialData?: any }) {
   const syncFormFromData = (d: any) => {
     setEditBody(d.page.raw_content || "");
     setEditIsDisambiguation(Boolean(d.page.is_disambiguation));
+    setEditIsHidden(Boolean(d.page.is_hidden));
     const m = d.metadata || d.page?.metadata || {};
     setMetaDesc(m.description || "");
     setMetaAudience(m.audience || "");
@@ -199,6 +201,7 @@ export default function ArticlePage(props: { initialData?: any }) {
         content: editBody(),
         contentModel: chosenFormat,
         isDisambiguation: editIsDisambiguation(),
+        isHidden: editIsHidden(),
         summary: editSummary() || "Web edit",
         metadata: {
           description: metaDesc(),
@@ -302,6 +305,7 @@ export default function ArticlePage(props: { initialData?: any }) {
             <>
               <Title>{p().title} — {config().siteName}</Title>
               <Meta name="description" content={desc()} />
+              <Show when={p().is_hidden}><Meta name="robots" content="noindex, nofollow" /></Show>
               <Show when={meta().audience}><Meta name="dcterms.audience" content={meta().audience} /></Show>
               <Show when={origCredit()}><Meta name="dcterms.creator" content={origCredit()} /></Show>
               <Show when={lastCredit()}><Meta name="dcterms.contributor" content={lastCredit()} /></Show>
@@ -467,6 +471,9 @@ export default function ArticlePage(props: { initialData?: any }) {
                         <DisambiguationIcon class="h-3 w-3" /> Disambiguation
                       </Badge>
                     </Show>
+                    <Show when={p()?.is_hidden}>
+                      <Badge variant="outline">Unlisted</Badge>
+                    </Show>
                     <Show when={!isDisambig() && ego()?.focus}>
                       {(f) => <Badge variant="default">{f().entity_kind.replace(/_/g, " ")}</Badge>}
                     </Show>
@@ -482,6 +489,9 @@ export default function ArticlePage(props: { initialData?: any }) {
                   }
                 >
                   <h1 class="text-3xl font-bold tracking-tight text-[var(--ink-primary)]">{p()!.title}</h1>
+                  <Show when={p()!.is_hidden}>
+                    <p class="text-sm text-[var(--ink-secondary)]">This page is unlisted. It stays off search and the index, and anyone with the link can read it.</p>
+                  </Show>
                   <Show when={p()!.summary}>
                     <p class="text-sm text-[var(--ink-secondary)] leading-relaxed">{p()!.summary}</p>
                   </Show>
@@ -819,7 +829,20 @@ export default function ArticlePage(props: { initialData?: any }) {
                             />
                             Disambiguation page
                           </label>
+                          <label class="inline-flex items-center gap-1.5 px-2 text-xs text-[var(--ink-secondary)] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={editIsHidden()}
+                              onChange={(e) => setEditIsHidden(e.currentTarget.checked)}
+                            />
+                            Unlisted page
+                          </label>
                         </div>
+                        <Show when={editIsHidden()}>
+                          <p class="m-0 px-2 py-1.5 text-xs text-[var(--ink-secondary)]">
+                            Unlisted pages stay off search, the index, and the sitemap. Anyone with the link can still read them.
+                          </p>
+                        </Show>
                         <Textarea
                           ref={textareaRef}
                           class="font-mono text-xs min-h-[22rem] rounded-t-none"

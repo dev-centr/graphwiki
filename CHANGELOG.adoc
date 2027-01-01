@@ -1,0 +1,28 @@
+= GraphWiki changelog
+:toc:
+:toclevels: 3
+
+== 2026-12-31
+
+=== Unlisted wiki pages
+
+* Editors can mark a page unlisted. The page stays readable by direct link, and it stays off search, the page index, the sitemap, public feeds, and the graph browse tree. Detail: xref:changelog-details/2026-12-31 - unlisted-pages.adoc[Unlisted wiki pages].
+
+=== Demo wiki on Workers
+
+* The demo wiki deploys on Cloudflare Workers with Durable Object SQLite.
+
+== 2026-12-30
+
+=== Graph database crossover notes
+
+* Database docs add the crossover thresholds where a native graph database starts to pay off, and the connected dual-model strategy.
+
+== 2026-12-29
+
+=== Disambiguation, CentrMark, and demo persistence
+
+* Disambiguation pages work in the engine and in both the Modern and Classic skins.
+* Pages can use CentrMark and shared page-context metadata.
+* Demo Admin workspaces persist in SQLite for 30 days.
+* Database docs explain why SQLite, Turso, or D1 is enough for typical wikis.

@@ -50,7 +50,7 @@ export function getArticleOfTheDay(db: DatabaseSync, dateKey?: string): ArticleO
        FROM daily_featured_articles d
        JOIN pages p ON p.id = d.page_id
        LEFT JOIN graph_nodes gn ON gn.page_id = p.id
-       WHERE d.featured_date = ? AND p.is_deleted = 0
+       WHERE d.featured_date = ? AND p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0
          AND COALESCE(p.is_disambiguation, 0) = 0 AND COALESCE(gn.entity_kind, '') != 'disambiguation'
        LIMIT 1`
     )
@@ -77,7 +77,7 @@ export function getArticleOfTheDay(db: DatabaseSync, dateKey?: string): ArticleO
               gn.node_key, gn.entity_kind
        FROM pages p
        LEFT JOIN graph_nodes gn ON gn.page_id = p.id
-       WHERE p.is_deleted = 0
+       WHERE p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0
          AND COALESCE(p.is_disambiguation, 0) = 0 AND COALESCE(gn.entity_kind, '') != 'disambiguation'
        ORDER BY COALESCE(gn.entry_point_tier, 0) DESC, p.id ASC`
     )

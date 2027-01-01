@@ -36,6 +36,10 @@ pnpm test
 pnpm build
 ```
 
+## Changelog
+
+See [CHANGELOG.adoc](CHANGELOG.adoc).
+
 ## Documentation
 
 - [Database Architecture](docs/DATABASE-ARCHITECTURE.md) — Why SQLite / Turso / D1 adjacency tables beat a dedicated graph database for typical wikis, the crossover thresholds where real graph engines pay off, and the connected dual-model strategy (`DbAdapter` + optional `GraphStore`).

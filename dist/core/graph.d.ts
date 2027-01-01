@@ -13,6 +13,7 @@ export interface GraphNodeView {
     metadata: Record<string, unknown>;
     page_slug: string | null;
     page_title: string | null;
+    page_hidden: boolean;
 }
 export interface SliceTreeNode {
     node: GraphNodeView;
@@ -48,6 +49,7 @@ export declare class GraphRepository {
         kind?: string;
         tier?: number;
         limit?: number;
+        includeHidden?: boolean;
     }): GraphNodeView[];
     addEdge(input: {
         fromNodeKey: string;

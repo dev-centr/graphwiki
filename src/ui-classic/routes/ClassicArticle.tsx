@@ -33,7 +33,7 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
   const [historySlug, setHistorySlug] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [slices, setSlices] = createSignal<Array<{ slug: string; name: string }>>([]);
-  const [activeSlice, setActiveSlice] = createSignal<string>(props.initialData?.initialSliceSlug || "overview");
+  const [activeSlice, setActiveSlice] = createSignal("overview");
   const [sliceTree, setSliceTree] = createSignal<SliceTreeResponse | null>(null);
   const [disambigFilter, setDisambigFilter] = createSignal("");
 
@@ -53,6 +53,7 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
   const [editBody, setEditBody] = createSignal("");
   const [editFormat, setEditFormat] = createSignal<DocumentFormat>("markdown");
   const [editIsDisambiguation, setEditIsDisambiguation] = createSignal(false);
+  const [editIsHidden, setEditIsHidden] = createSignal(false);
   const [editSummary, setEditSummary] = createSignal("");
   const [saveMsg, setSaveMsg] = createSignal<string | null>(null);
 
@@ -169,6 +170,7 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
     setCurrentSlug(slug);
     setEditBody(d.page.raw_content || "");
     setEditIsDisambiguation(Boolean(d.page.is_disambiguation));
+    setEditIsHidden(Boolean(d.page.is_hidden));
     const m = d.metadata || d.page?.metadata || {};
     setMetaDesc(m.description || "");
     setMetaAudience(m.audience || "");
@@ -342,6 +344,7 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
         content: editBody(),
         contentModel: chosenFormat,
         isDisambiguation: editIsDisambiguation(),
+        isHidden: editIsHidden(),
         summary: editSummary() || "Classic Vector edit",
         metadata: {
           description: metaDesc(),
@@ -424,6 +427,7 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
             <>
               <Title>{p().title} — {config().siteName}</Title>
               <Meta name="description" content={meta().description || p().summary || `${p().title} on ${config().siteName}`} />
+              <Show when={p().is_hidden}><Meta name="robots" content="noindex, nofollow" /></Show>
               <Show when={meta().audience}><Meta name="dcterms.audience" content={meta().audience} /></Show>
               <Show when={origCredit()}><Meta name="dcterms.creator" content={origCredit()} /></Show>
               <Show when={lastCredit()}><Meta name="dcterms.contributor" content={lastCredit()} /></Show>
@@ -507,6 +511,9 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
             <div class="vector-page-titlebar">
               <Show when={isReady()} fallback={<Skeleton class="h-9 w-2/3 mb-1" />}>
                 <h1 class="firstHeading">{p()!.title}</h1>
+                <Show when={p()!.is_hidden}>
+                  <p class="mw-unlisted-note">This page is unlisted. It stays off search and the index, and anyone with the link can read it.</p>
+                </Show>
               </Show>
               <div class="vector-page-titlebar-meta">
                 <span class="hybrid-badge hybrid-badge-live">Live Wiki</span>
@@ -825,6 +832,14 @@ export default function ClassicArticlePage(props: { initialData?: any }) {
                       onChange={(e) => setEditIsDisambiguation(e.currentTarget.checked)}
                     />
                     Disambiguation page
+                  </label>
+                  <label style={{ display: "inline-flex", "align-items": "center", gap: "0.35rem", "font-size": "0.78rem", color: "var(--color-subtle)", cursor: "pointer", padding: "0 0.4rem" }}>
+                    <input
+                      type="checkbox"
+                      checked={editIsHidden()}
+                      onChange={(e) => setEditIsHidden(e.currentTarget.checked)}
+                    />
+                    Unlisted page
                   </label>
                   <Show when={enabledFormats().length > 1}>
                     <select

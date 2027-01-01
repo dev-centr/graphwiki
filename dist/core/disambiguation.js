@@ -77,7 +77,7 @@ export function getDisambiguationEntriesForPage(db, pageId, rawContent) {
          FROM graph_edges ge
          JOIN graph_nodes gn ON gn.id = ge.to_node_id
          JOIN pages p ON p.id = gn.page_id
-         WHERE ge.from_node_id = ? AND ge.edge_type = 'disambiguates' AND p.is_deleted = 0
+         WHERE ge.from_node_id = ? AND ge.edge_type = 'disambiguates' AND p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0
          ORDER BY ge.weight DESC, p.title ASC`)
             .all(srcNode.id);
         for (const r of curatedRows) {
@@ -105,7 +105,7 @@ export function getDisambiguationEntriesForPage(db, pageId, rawContent) {
             .prepare(`SELECT p.slug, p.title, p.summary, p.categories_json, gn.node_key, gn.entity_kind
          FROM pages p
          LEFT JOIN graph_nodes gn ON gn.page_id = p.id
-         WHERE LOWER(p.slug) = LOWER(?) AND p.is_deleted = 0
+         WHERE LOWER(p.slug) = LOWER(?) AND p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0
          LIMIT 1`)
             .get(linkedSlug);
         if (!row)
@@ -134,7 +134,7 @@ export function getDisambiguatedByForPage(db, pageId, slug) {
          FROM graph_edges ge
          JOIN graph_nodes gn ON gn.id = ge.from_node_id
          JOIN pages p ON p.id = gn.page_id
-         WHERE ge.to_node_id = ? AND ge.edge_type = 'disambiguates' AND p.is_deleted = 0 AND p.id != ?
+         WHERE ge.to_node_id = ? AND ge.edge_type = 'disambiguates' AND p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0 AND p.id != ?
          ORDER BY p.title ASC`)
             .all(targetNode.id, pageId);
         for (const r of edgeRows) {
@@ -148,7 +148,7 @@ export function getDisambiguatedByForPage(db, pageId, slug) {
        FROM pages p
        LEFT JOIN revisions r ON r.id = p.latest_rev_id
        LEFT JOIN graph_nodes gn ON gn.page_id = p.id
-       WHERE p.is_deleted = 0 AND p.id != ?
+       WHERE p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0 AND p.id != ?
          AND (COALESCE(p.is_disambiguation, 0) = 1 OR COALESCE(gn.entity_kind, '') = 'disambiguation')
        ORDER BY p.title ASC`)
         .all(pageId);
@@ -174,7 +174,7 @@ export function listDisambiguationPages(db) {
        FROM pages p
        LEFT JOIN revisions r ON r.id = p.latest_rev_id
        LEFT JOIN graph_nodes gn ON gn.page_id = p.id
-       WHERE p.is_deleted = 0
+       WHERE p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0
          AND (
            COALESCE(p.is_disambiguation, 0) = 1
            OR COALESCE(gn.entity_kind, '') = 'disambiguation'
@@ -211,7 +211,7 @@ export function resolveDisambiguationTerm(db, rawTerm) {
            FROM pages p
            LEFT JOIN revisions r ON r.id = p.latest_rev_id
            LEFT JOIN graph_nodes gn ON gn.page_id = p.id
-           WHERE p.is_deleted = 0
+           WHERE p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0
              AND (LOWER(p.slug) = LOWER(?) OR LOWER(p.slug) = LOWER(?))
              AND (
                COALESCE(p.is_disambiguation, 0) = 1
@@ -253,7 +253,7 @@ export function resolveDisambiguationTerm(db, rawTerm) {
             .prepare(`SELECT p.slug, p.title, p.summary, p.categories_json, gn.node_key, gn.entity_kind
          FROM pages p
          LEFT JOIN graph_nodes gn ON gn.page_id = p.id
-         WHERE p.is_deleted = 0
+         WHERE p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0
            AND COALESCE(p.is_disambiguation, 0) = 0
            AND COALESCE(gn.entity_kind, '') != 'disambiguation'
            AND (LOWER(p.title) LIKE ? OR LOWER(p.slug) LIKE ?)
@@ -283,7 +283,7 @@ export function resolveDisambiguationTerm(db, rawTerm) {
             .prepare(`SELECT p.slug, p.title, p.summary, p.categories_json, gn.node_key, gn.entity_kind, gn.metadata_json
          FROM graph_nodes gn
          JOIN pages p ON p.id = gn.page_id
-         WHERE p.is_deleted = 0
+         WHERE p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0
            AND COALESCE(p.is_disambiguation, 0) = 0
            AND COALESCE(gn.entity_kind, '') != 'disambiguation'
            AND gn.metadata_json LIKE '%aliases%'`)
@@ -317,7 +317,7 @@ export function resolveDisambiguationTerm(db, rawTerm) {
            JOIN pages p ON p.slug = pages_fts.slug
            LEFT JOIN graph_nodes gn ON gn.page_id = p.id
            WHERE pages_fts MATCH ?
-             AND p.is_deleted = 0
+             AND p.is_deleted = 0 AND COALESCE(p.is_hidden, 0) = 0
              AND COALESCE(p.is_disambiguation, 0) = 0
              AND COALESCE(gn.entity_kind, '') != 'disambiguation'
            LIMIT 20`)

@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS pages (
   redirect_target TEXT,
   is_disambiguation INTEGER NOT NULL DEFAULT 0,
   is_protected INTEGER NOT NULL DEFAULT 0,
+  is_hidden INTEGER NOT NULL DEFAULT 0,
   is_deleted INTEGER NOT NULL DEFAULT 0,
   latest_rev_id INTEGER,
   rendered_html TEXT NOT NULL DEFAULT '',
@@ -451,6 +452,7 @@ export function ensureMetadataColumns(db) {
     const pageCols = new Set(db.prepare("PRAGMA table_info(pages)").all().map((c) => c.name));
     const pageAdditions = [
         ["is_disambiguation", "INTEGER NOT NULL DEFAULT 0"],
+        ["is_hidden", "INTEGER NOT NULL DEFAULT 0"],
         ["description", "TEXT NOT NULL DEFAULT ''"],
         ["audience", "TEXT NOT NULL DEFAULT ''"],
         ["usage_context", "TEXT NOT NULL DEFAULT ''"],
